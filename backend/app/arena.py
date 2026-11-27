@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from backend.app.benchmark import load, planned_tasks
 from backend.executor import execute, extract_code
 from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
-from backend.models import Arena, Genome, Trial, Workspace, audit, utcnow
+from backend.models import Arena, Genome, Release, Trial, Workspace, audit, utcnow, write_lock
 from backend.policy import SelectionPolicy, sample_ratio_p_value, select, summarize
 from backend.providers import ChatProvider, InferenceError, ModelSettings
 
@@ -72,6 +72,9 @@ def create_arena(db, challengers, size, seed_value, policy):
     arena_id = f"arena-{uuid4().hex[:10]}"
     try:
         with db.begin() as session:
+            write_lock(session)
+            if session.scalar(query(Release.id).where(Release.status == "pending").limit(1)):
+                raise ArenaError("A previous release is pending verification.")
             workspace = session.get(Workspace, 1)
             champion = session.get(Genome, workspace.champion_id)
             for genome_id in challengers:

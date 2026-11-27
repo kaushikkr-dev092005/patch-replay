@@ -2,10 +2,12 @@
 
 import argparse
 import json
+import os
 
 from dotenv import load_dotenv
 
 from backend.app.arena import ArenaError, analyze, create_arena, get_arena, run_arena, seed, transition
+from backend.app.governance import Unauthorized, apply_release, approve, authorize, holdout, rollback
 from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
 from backend.models import Workspace, database
 from backend.policy import SelectionPolicy
@@ -24,6 +26,13 @@ def main():
     run.add_argument("--token-budget", type=int, default=700)
     for command in ("analyze", "show", "abandon"):
         actions.add_parser(command).add_argument("arena_id")
+    actions.add_parser("holdout").add_argument("arena_id")
+    actions.add_parser("apply").add_argument("release_id")
+    for command, key in (("approve", "proposal_id"), ("rollback", "genome_id")):
+        action = actions.add_parser(command)
+        action.add_argument(key)
+        action.add_argument("--who", required=True)
+        action.add_argument("--notes", required=True)
     args = parser.parse_args()
     db = database()
     seed(db)
@@ -38,6 +47,19 @@ def main():
                 arena = get_arena(session, args.arena_id)
                 result = {"id": arena.id, "status": arena.status, "reason": arena.reason,
                           "decision": arena.decision, "flagsmith_url": arena.experiment_url}
+        elif args.command == "holdout":
+            proposal = holdout(db, args.arena_id)
+            result = {"id": proposal.id, "status": proposal.status, **proposal.evidence["holdout"]}
+        elif args.command in {"approve", "rollback", "apply"}:
+            token = os.getenv("DARWIN_APPROVAL_TOKEN", "")
+            if args.command == "approve":
+                release = approve(db, args.proposal_id, args.who, args.notes, token)
+            elif args.command == "rollback":
+                release = rollback(db, args.genome_id, args.who, args.notes, token)
+            else:
+                authorize(token)
+                release = apply_release(db, args.release_id)
+            result = {"id": release.id, "kind": release.kind, "status": release.status, "champion": release.after_id}
         else:
             adapter = FlagsmithAdapter()
             try:
@@ -60,7 +82,7 @@ def main():
             finally:
                 adapter.close()
         print(json.dumps(result, indent=2))
-    except (ArenaError, FlagsmithError, ValueError) as error:
+    except (ArenaError, FlagsmithError, Unauthorized, ValueError) as error:
         parser.exit(1, f"{error}\n")
 
 

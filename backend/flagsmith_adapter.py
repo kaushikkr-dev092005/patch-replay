@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import requests
 from flagsmith import EventProcessorConfig, Flagsmith
@@ -180,6 +181,20 @@ class FlagsmithAdapter:
         flag = self.serving_flag(flag_name)
         if not flag.enabled or flag.value != expected:
             raise FlagsmithError(f"Expected Flagsmith to serve {expected}, got {flag.value!r}.")
+
+    def restore(self, flag_name, genome):
+        variants = self.cli("feature", "get", flag_name)["variants"]
+        weights = ["--weight", ",".join(f"{item['id']}=0" for item in variants)] if variants else []
+        self.cli("flag", "update", flag_name, "--enable", "--value", genome, *weights, "--yes")
+        self.verify_release(flag_name, genome)
+
+    def verify_release(self, flag_name, genome):
+        self.verify_default(flag_name, genome)
+        for _ in range(4):
+            flag = self.serving_flag(flag_name, f"verify-release-{uuid4()}")
+            if (not flag.enabled or flag.value != genome
+                    or (flag.experiment and flag.experiment.in_experiment)):
+                raise FlagsmithError("Runtime identities are not serving the expected completed release.")
 
 
 def collection(response):

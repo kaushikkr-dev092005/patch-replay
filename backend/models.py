@@ -1,7 +1,7 @@
 import os
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, ForeignKey, Text, create_engine, event
+from sqlalchemy import JSON, ForeignKey, Text, create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -86,6 +86,45 @@ class Audit(Base):
     action: Mapped[str]
     actor: Mapped[str]
     detail: Mapped[dict] = mapped_column(JSON)
+
+
+class Proposal(Base):
+    __tablename__ = "proposals"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    arena_id: Mapped[str] = mapped_column(ForeignKey("arenas.id"), unique=True)
+    genome_id: Mapped[str] = mapped_column(ForeignKey("genomes.id"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    status: Mapped[str]
+    evidence: Mapped[dict] = mapped_column(JSON)
+
+
+class Approval(Base):
+    __tablename__ = "approvals"
+
+    proposal_id: Mapped[str] = mapped_column(ForeignKey("proposals.id"), primary_key=True)
+    who: Mapped[str]
+    when: Mapped[datetime] = mapped_column(default=utcnow)
+    notes: Mapped[str] = mapped_column(Text)
+
+
+class Release(Base):
+    __tablename__ = "release_log"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    proposal_id: Mapped[str | None] = mapped_column(ForeignKey("proposals.id"), unique=True)
+    kind: Mapped[str]
+    before_id: Mapped[str] = mapped_column(ForeignKey("genomes.id"))
+    after_id: Mapped[str] = mapped_column(ForeignKey("genomes.id"))
+    actor: Mapped[str]
+    notes: Mapped[str] = mapped_column(Text)
+    status: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    applied_at: Mapped[datetime | None]
+
+
+def write_lock(session):
+    session.execute(text("BEGIN IMMEDIATE"))
 
 
 def audit(session, action, *, arena_id=None, actor="darwin", **detail):

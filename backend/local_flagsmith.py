@@ -23,6 +23,7 @@ def main():
               "FLAGSMITH_EVENTS_URL": url + "/api/", "FLAGSMITH_PROJECT": project,
               "FLAGSMITH_ENVIRONMENT": environment, "FLAGSMITH_ADMIN_KEY": key,
               "FLAGSMITH_CLI": args.cli.replace("\\", "/"),
+              "DARWIN_APPROVAL_TOKEN": secrets.token_urlsafe(32),
               "DARWIN_LOCAL_FLAGSMITH_PASSWORD": password}
     descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as file:
