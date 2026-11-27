@@ -17,6 +17,7 @@ export interface Metrics {
 
 export interface Arm extends Metrics {
   genome_id: string
+  model?: string
   role: 'control' | 'challenger'
   win_probability: number | null
   status: Status

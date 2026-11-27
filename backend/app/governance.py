@@ -1,5 +1,6 @@
 import hmac
 import os
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from difflib import unified_diff
 from uuid import uuid4
@@ -44,12 +45,12 @@ def complete_control(adapter, arena, flag):
 
 
 def holdout(db, arena_id, workers=3):
-    tasks = {task.id: task for task in load("holdout")}
     with db.begin() as session:
         write_lock(session)
         arena = get_arena(session, arena_id)
         if arena.status != "holdout_required" or not arena.decision["winner"]:
             raise ArenaError("Holdout is available only for a recorded eligible winner.")
+        tasks = {task.id: task for task in load("holdout")}
         champion = session.get(Genome, arena.champion_id)
         candidate = session.get(Genome, arena.decision["winner"])
         flag = session.get(Workspace, 1).flag
@@ -64,15 +65,20 @@ def holdout(db, arena_id, workers=3):
 
     provider = ChatProvider(champion.settings["provider"])
     try:
+        batches = defaultdict(list)
+        for row in staged:
+            if row.completed_at is None:
+                batches[genomes[row.genome_id].settings["model"]].append(row)
         with ThreadPoolExecutor(max_workers=workers) as executor:
-            pending = {executor.submit(score, provider, genomes[row.genome_id], tasks[row.task_id]): row.id
-                       for row in staged if row.completed_at is None}
-            for future in as_completed(pending):
-                with db.begin() as session:
-                    row = session.get(Trial, pending[future])
-                    for attribute, value in future.result().items():
-                        setattr(row, attribute, value)
-                    row.completed_at = utcnow()
+            for batch in batches.values():
+                pending = {executor.submit(score, provider, genomes[row.genome_id], tasks[row.task_id]): row.id
+                           for row in batch}
+                for future in as_completed(pending):
+                    with db.begin() as session:
+                        row = session.get(Trial, pending[future])
+                        for attribute, value in future.result().items():
+                            setattr(row, attribute, value)
+                        row.completed_at = utcnow()
     except Exception:
         with db.begin() as session:
             transition(session, get_arena(session, arena_id), "holdout_required", "Holdout interrupted. Retry to resume.")

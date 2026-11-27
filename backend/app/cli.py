@@ -26,6 +26,7 @@ def main():
     run.add_argument("--workers", type=int, choices=range(1, 9), default=3)
     run.add_argument("--min-win", type=float, default=0.95)
     run.add_argument("--token-budget", type=int, default=700)
+    run.add_argument("--compare-models", action="store_true", help="Allow pinned model versions to differ while holding other settings fixed")
     for command in ("analyze", "show", "abandon"):
         actions.add_parser(command).add_argument("arena_id")
     actions.add_parser("holdout").add_argument("arena_id")
@@ -45,7 +46,7 @@ def main():
     try:
         if args.command == "arena":
             arena_id = create_arena(db, args.challengers, args.trials, args.seed,
-                                    SelectionPolicy(args.min_win, args.token_budget))
+                                    SelectionPolicy(args.min_win, args.token_budget), compare_models=args.compare_models)
             print(f"Planned {arena_id}", flush=True)
             result = run_arena(db, arena_id, args.workers)
         elif args.command == "show":

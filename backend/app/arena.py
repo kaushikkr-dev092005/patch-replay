@@ -63,7 +63,7 @@ def transition(session, arena, status, reason=None):
     audit(session, "arena_transition", arena_id=arena.id, previous=before, status=status, reason=reason)
 
 
-def create_arena(db, challengers, size, seed_value, policy):
+def create_arena(db, challengers, size, seed_value, policy, *, compare_models=False):
     if len(set(challengers)) != len(challengers) or not 1 <= len(challengers) <= 2:
         raise ArenaError("Choose one or two distinct challengers.")
     minimum = 60 * (len(challengers) + 1)
@@ -78,10 +78,15 @@ def create_arena(db, challengers, size, seed_value, policy):
                 raise ArenaError("A previous release is pending verification.")
             workspace = session.get(Workspace, 1)
             champion = session.get(Genome, workspace.champion_id)
+            models = {champion.id: champion.settings["model"]}
             for genome_id in challengers:
                 candidate = session.get(Genome, genome_id)
-                if not candidate or candidate.id == champion.id or candidate.settings != champion.settings:
-                    raise ArenaError("Challengers must differ from the champion and share its fixed model settings.")
+                if not candidate or candidate.id == champion.id:
+                    raise ArenaError("Each challenger must be a registered genome other than the champion.")
+                permitted = {**champion.settings, "model": candidate.settings["model"]} if compare_models else champion.settings
+                if candidate.settings != permitted:
+                    raise ArenaError("Challengers must share the champion's fixed inference settings. Use --compare-models to compare model versions.")
+                models[candidate.id] = candidate.settings["model"]
             arena = Arena(id=arena_id, status="planned", active_slot=1, champion_id=champion.id,
                           challengers=challengers, size=size, seed=seed_value, policy=asdict(policy))
             session.add(arena)
@@ -90,7 +95,7 @@ def create_arena(db, challengers, size, seed_value, policy):
                                   split="arena", task_id=task.id, difficulty=task.difficulty)
                             for index, task in enumerate(tasks, 1))
             audit(session, "arena_planned", arena_id=arena_id, size=size, seed=seed_value,
-                  champion=champion.id, challengers=challengers, policy=arena.policy)
+                  champion=champion.id, challengers=challengers, policy=arena.policy, models=models)
     except IntegrityError as error:
         raise ArenaError("Another arena or release already owns the active slot.") from error
     return arena_id
@@ -127,7 +132,7 @@ def run_arena(db, arena_id, workers=3):
         allocations = {variant: 100 / len(genomes) if genome in arena.challengers else 0
                        for genome, variant in options.items()}
         experiment = adapter.create_experiment(f"DARWIN | {arena.id}",
-                                               "Prompt strategy changes hidden-test pass probability.",
+                                               "The challenger genome changes hidden-test pass probability.",
                                                feature["id"], metric, arena.champion_id, allocations, audience)
         experiment_id = experiment["id"]
         with db.begin() as session:
@@ -149,28 +154,51 @@ def run_arena(db, arena_id, workers=3):
         provider = ChatProvider(genomes[arena.champion_id].settings["provider"])
         tasks = {task.id: task for task in load("arena")}
 
-        def run_trial(trial):
+        def assign_trial(trial):
             try:
                 value, variant = adapter.evaluate(flag, trial.id, experiment_id, arena=True)
                 if value not in genomes or variant != ("control" if value == arena.champion_id else value.lower()):
                     raise FlagsmithError("Flagsmith returned an unexpected strategy or variant key.")
             except Exception as error:
-                return trial.id, {"passed": False, "category": "assignment", "detail": str(error)[:600]}
+                return trial, None, None, str(error)[:600]
+            return trial, value, variant, None
+
+        def evaluate_trial(assigned):
+            trial, value, variant, error = assigned
+            if error is not None:
+                return trial.id, {"passed": False, "category": "assignment", "detail": error}
             outcome = score(provider, genomes[value], tasks[trial.task_id])
             adapter.track_trial(trial.id, outcome["passed"])
             return trial.id, {**outcome, "genome_id": value, "variant_key": variant}
 
-        with ThreadPoolExecutor(max_workers=workers) as executor:
-            futures = [executor.submit(run_trial, trial) for trial in trials]
-            for count, future in enumerate(as_completed(futures), 1):
+        def run_trial(trial):
+            return evaluate_trial(assign_trial(trial))
+
+        def complete_trials(futures, count):
+            for future in as_completed(futures):
                 trial_id, outcome = future.result()
                 with db.begin() as session:
                     record = session.get(Trial, trial_id)
                     for attribute, value in outcome.items():
                         setattr(record, attribute, value)
                     record.completed_at = utcnow()
+                count += 1
                 if count % 15 == 0 or count == len(trials):
                     print(f"{arena_id} | {count}/{len(trials)} trials completed", flush=True)
+            return count
+
+        models = {key: genome.settings["model"] for key, genome in genomes.items()}
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            if len(set(models.values())) == 1:
+                complete_trials([executor.submit(run_trial, trial) for trial in trials], 0)
+            else:
+                # Preserve Flagsmith assignment and keep one model warm through each inference batch.
+                batches = defaultdict(list)
+                for assigned in executor.map(assign_trial, trials):
+                    batches[models.get(assigned[1])].append(assigned)
+                count = 0
+                for batch in batches.values():
+                    count = complete_trials([executor.submit(evaluate_trial, assigned) for assigned in batch], count)
         adapter.sdk.flush_events()
         with db.begin() as session:
             transition(session, get_arena(session, arena_id), "awaiting_results")
@@ -193,6 +221,7 @@ def analyze(db, arena_id, adapter):
         if arena.status != "awaiting_results":
             raise ArenaError("Analysis is available after the predefined arena sample finishes.")
         flag = session.get(Workspace, 1).flag
+        models = {key: session.get(Genome, key).settings["model"] for key in [arena.champion_id, *arena.challengers]}
         trials = session.scalars(query(Trial).where(Trial.arena_id == arena.id, Trial.split == "arena")).all()
     if len(trials) != arena.size or any(record.completed_at is None for record in trials):
         raise ArenaError("Analysis requires the complete planned sample.")
@@ -235,7 +264,7 @@ def analyze(db, arena_id, adapter):
         if min(arm["n"], local[arena.champion_id]["n"]) < 50 or min(arm["passes"], local[arena.champion_id]["passes"]) < 5:
             chance = None
         arms.append({**arm, "genome_id": genome, "variant_key": key, "role": "control" if key == "control" else "challenger",
-                     "win_probability": chance})
+                     "win_probability": chance, "model": models[genome]})
     decision = select(arms, SelectionPolicy(**arena.policy), issue)
     with db.begin() as session:
         write_lock(session)

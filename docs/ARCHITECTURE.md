@@ -4,6 +4,8 @@
 
 `backend/app/arena.py` creates the SQLite arena and all trial identities before the Flagsmith experiment starts. The workload is shuffled with a fixed seed and balanced across three difficulty strata, independently of Flagsmith assignments. The identity count, model settings and eligibility policy are fixed for the whole run. A task may repeat across identities. Flagsmith is responsible for the experiment split and the statistical comparison.
 
+Same-model comparisons are the default. The CLI's explicit `--compare-models` option allows pinned model names to differ while keeping the provider, temperature, seed and completion cap fixed. In mixed-model rounds, Darwin records Flagsmith assignments and then keeps each model warm for its batch of trials. The release decision still waits for the entire sample.
+
 `backend/flagsmith_adapter.py` is the only runtime or administrative Flagsmith client. The management path invokes CLI v2 with the environment and project plus JSON over stdin. The SDK path evaluates the multivariate flag for each `trial-<uuid>` with the arena trait. The audience segment confines experiments to that cohort. The environment default serves the champion to ordinary identities, including when an arena is running.
 
 Docker executes each generated function against an original parameterized pytest module. The model receives the signature and task description. Cases and expected outputs stay in the sandbox input. The executor records pass/fail, sandbox failures and elapsed time. The underlying provider supplies completion token usage. Darwin sends an occurrence event for every passed trial and a separate failure event for failed trials. Exposures and outcomes share an identity. SDK events flush before analysis.

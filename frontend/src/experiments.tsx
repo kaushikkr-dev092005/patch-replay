@@ -136,6 +136,7 @@ export function ArenaPage({ data, arena, snapshot, streamOpen, streamError, refr
 function ArmCard({ arm, index }: { arm: Arm; index: number }) {
   return <article className="glass panel arm-card" style={{ '--arm-color': colors[index] } as React.CSSProperties}>
     <div className="arm-heading"><span className="arm-id mono">{arm.genome_id}</span><Chip tone={statusTone(arm.status)}>{arm.status}</Chip></div>
+    {arm.model && <div className="arm-detail mono">{arm.model}</div>}
     <dl className="score-list"><div><dt>Pass rate</dt><dd>{percent(arm.pass_rate)}</dd></div><div><dt>Tokens per task</dt><dd>{number(arm.mean_tokens, 1)}</dd></div>
       <div><dt>Win probability</dt><dd>{percent(arm.win_probability)}</dd></div></dl>
     <div className="arm-detail mono">{arm.passes}/{arm.n} passed · {arm.guardrails} guardrail breaches</div>

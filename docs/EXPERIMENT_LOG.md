@@ -43,3 +43,17 @@ Arena `arena-bb3e4a53fa`, Flagsmith experiment `7`. The fixed 180-trial plan use
 After all 180 trials finished, Flagsmith returned 90 exposures per arm and conversion counts matching all 82 local passes. Results were computed at `2026-11-27T17:16:50.256734Z`. G04 was inconclusive at the 95% win threshold despite passing the resource and sandbox checks. Flagsmith completed the experiment with the control rollout. Fresh ordinary identities still served G01. No proposal, holdout release evidence, or champion change was produced by either measured round.
 
 **Simulation on measured evidence.** At a 25% minimum win probability, the policy simulator selected G04 with a 100-token budget and rejected it with an 80-token budget. The actual 700-token policy did not reject a strategy for cost. The simulation never changed the flag or the recorded decision.
+
+## 2026-11-27 · GPU optimization and arena-only development
+
+On the RTX 3050 Laptop GPU, the single-slot and four-slot Ollama runners each generated 1,536 completion tokens across the same eight concurrent smoke requests. The single-slot runner completed in 16.48 seconds at 93.2 tokens per second. The four-slot runner with Flash Attention completed in 8.22 seconds at 186.9 tokens per second. The 1.5B model remained fully on the GPU and the context stayed at 4096 tokens per request. Subsequent trials used the four-slot server with six client workers to overlap inference and sandbox execution.
+
+The following measured development pilots used arena tasks only. They completed outside the Flagsmith release workflow and supplied candidate-screening evidence.
+
+| Pilot | Control passes | Candidate passes | Guardrail trials |
+| --- | ---: | --- | --- |
+| 30 tasks, stratified seed 2026112717 | 10/30 | Contract 14/30, methods 17/30, review 12/30 | Contract 2, methods 1, review 0 |
+| 60 tasks, four-slot runner | 30/60 | Bounded 27/60, literal 24/60, checklist 30/60 | Bounded 1, literal 0, checklist 0 |
+| 60 tasks, draft selection | 27/60 | Draft selection 29/60 | Draft selection 0 |
+
+The pilot prompts encoded general lessons from earlier arena failures. The holdout was retained as a separate unseen evaluation.
