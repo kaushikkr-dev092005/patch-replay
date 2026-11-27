@@ -1,0 +1,72 @@
+# DARWIN
+
+**Experimentation and release engineering for evolving AI agents.**
+
+Prompts change the behavior of deployed agents. DARWIN lets teams measure those changes on a fixed coding benchmark, enforce a budget and verify the winner before a human authorizes rollout. Each strategy becomes a genome with a parent and a versioned prompt. Releases can be reversed through the same flag without redeploying.
+
+```mermaid
+flowchart LR
+    W[React console and CLI] --> A[FastAPI and SQLite]
+    A --> F[Flagsmith multivariate flag and experiment]
+    F --> D[Trial assigned to genome]
+    D --> L[Ollama or OpenAI-compatible inference]
+    L --> P[Isolated Docker and hidden pytest]
+    P -->|Pass or fail event| F
+    P -->|Outcome and completion tokens| A
+    F -->|Win probability| Q[Selection policy]
+    A --> Q
+    Q --> H[Separate holdout]
+    H --> R[Recorded human approval]
+    R -->|Complete and roll out| F
+    W -->|Restore previous champion| F
+```
+
+## Run locally
+
+Prerequisites are Docker with Compose, Python 3.12, Node 22, [Flagsmith CLI v2](https://github.com/Flagsmith/flagsmith-cli/releases/latest) on `PATH` and an Ollama server on port 11434. Run the following from the repository root. Use separate terminals for the API and frontend.
+
+```sh
+docker compose up -d --wait flagsmith processor
+docker compose build sandbox
+ollama pull qwen2.5-coder:1.5b
+python -m pip install -r requirements.txt
+python -m backend.local_flagsmith
+python -m backend.executor.check
+python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open the console at `http://127.0.0.1:5173` and choose **New arena**. To run the same flow without the console, use `python -m backend.app.cli arena --trials 210`. The local Flagsmith dashboard is on port 8100. The bootstrap creates `.env` with local credentials and the reviewer token. For an existing Flagsmith Cloud project, copy `.env.example`, set `FLAGSMITH_API_URL=https://api.flagsmith.com` and `FLAGSMITH_DASHBOARD_URL=https://app.flagsmith.com`, remove `FLAGSMITH_EVENTS_URL` to use the SDK default, and fill in the project, environment, organization API key and reviewer token. Connect the environment's warehouse before starting a round. [Flagsmith warehouse setup](https://docs.flagsmith.com/experimentation/connect-a-warehouse)
+
+Ollama is the default. To use another model server, set `DARWIN_PROVIDER=openai`, `DARWIN_MODEL`, `OPENAI_BASE_URL`, and optional `OPENAI_API_KEY` before initializing the database. Each genome stores its model settings when created. The compatible endpoint needs to accept the configured temperature, seed and output limit and report `usage.completion_tokens`.
+
+## Flagsmith is in the release path
+
+- **Assign.** The `darwin_strategy` multivariate flag serves the active champion to ordinary traffic. Each `trial-<uuid>` uses the SDK experiment call with the arena audience trait to receive its variant and record exposure.
+- **Measure.** The occurrence metric counts identities emitting `darwin_trial_passed`. The API returns win probability against control. DARWIN reconciles both arms' counts with its local trial log and applies completion-token and sandbox constraints.
+- **Release.** A verified holdout and committed human approval unlock the Flagsmith completion workflow. DARWIN verifies the resulting flag value before updating the journal. A rollback restores a previously served genome through that flag.
+
+## Evolve a strategy
+
+After an arena closes, run `python -m backend.app.cli mutate <parent-id> <arena-id>` to generate a child from failed arena trials. Select the child in **New arena**, or run `python -m backend.app.cli arena <child-id> --trials 180`. The CLI prints the recorded decision and its reasons. Run **Verify holdout** in Selection for a qualifying winner. Review the proposal in Releases and explicitly approve or decline it with your reviewer token, name and notes. Releases also shows previous champions available for rollback.
+
+## Measured results
+
+| Date | Arena | Genome | Model | N | Passed | Completion tokens/task |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 2026-11-27 | Generation 1 | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 64 | 37 | 89.6 |
+| 2026-11-27 | Generation 1 | G02 Plan first | Qwen2.5-Coder-1.5B-Instruct | 66 | 31 | 244.4 |
+| 2026-11-27 | Generation 1 | G03 Self-critique | Qwen2.5-Coder-1.5B-Instruct | 80 | 16 | 566.3 |
+| 2026-11-27 | Generation 2 | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 90 | 43 | 93.1 |
+| 2026-11-27 | Generation 2 | G04 Failure-driven strategy | Qwen2.5-Coder-1.5B-Instruct | 90 | 39 | 87.5 |
+
+Both rounds retained G01. Generation 1 rejected both challengers on sandbox guardrails. Generation 2's G04 used fewer completion tokens but had a 26.6% probability of beating control, below the 95% threshold. The holdout and human release gates stayed closed. See [the experiment log](docs/EXPERIMENT_LOG.md) for measured rounds, model settings, and the separately labeled integration spike.
+
+## Limits and claims
+
+The benchmark has 60 arena tasks and 30 separate holdout tasks. A round may repeat tasks under distinct identities. The fixed seed improves reproducibility, while repeated tasks limit how broadly the result generalizes. Completion tokens include all generated text, including planning and critique, and exclude input tokens. Ready-to-run local services and a single shared reviewer token support a single trusted workstation. An organization deployment would need identity-backed reviewer attribution, dedicated workers and a hardened execution boundary.
+
+DARWIN's claims cover benchmark measurements and release behavior. Historical priority and general model improvement are outside that scope.
+
+[Architecture](docs/ARCHITECTURE.md) · [Experiment log](docs/EXPERIMENT_LOG.md) · [Demo script](docs/DEMO_SCRIPT.md)

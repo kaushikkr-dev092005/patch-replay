@@ -7,8 +7,39 @@ Flagsmith 2.295.2 self-hosted with its built-in PostgreSQL warehouse, CLI 2.0.0,
 - Experiment 3 enrolled 180 distinct identities. Flagsmith returned 101 control exposures with 25 simulated conversions and 79 challenger exposures with 60 simulated conversions.
 - The result API returned `chance_to_win` = `0.9998590048413465` for the challenger. The exposure and conversion counts matched the traffic generator. These were simulated outcomes with deliberately different conversion probabilities.
 - Completed via `POST experiments/3/complete/` with the challenger variant ID. Twelve fresh identity evaluations all returned `simulation-challenger`.
+- Verified a same-flag rollback to `simulation-control` against fresh identities. The release adapter's default-update and verification path also restored the same sample flag successfully.
 - The running experiment applied an experiment rollout even though the CLI accepted an environment-default write. Darwin guards its own releases against an active round and verifies actual runtime values after every rollout.
 - Two preliminary spike experiments were closed with a control decision before traffic. The standalone commands to repeat the spike are `python -m backend.flagsmith_spike run` and `python -m backend.flagsmith_spike complete <id> <flag> <variant-id>`.
-- The Docker isolation probe verified a disconnected network namespace, read-only root and input mount, unprivileged execution, dropped capabilities, one CPU, 128 MiB of memory, zero swap, a 32-PID limit and a deadline for runaway code. A valid solution passed, an incorrect one failed pytest and a solution importing `socket` hit the guardrail.
+- Experiment 4 was an audience preflight with no exposure events. An identity with the arena trait entered the experiment. An ordinary identity served `G01` outside the experiment.
+- The Docker isolation probe verified a disconnected network namespace, read-only root and input mount, unprivileged execution, dropped capabilities, one CPU, 128 MiB of memory, zero swap, a 32-PID limit and a deadline for runaway code. A valid solution passed, an incorrect one failed pytest and a solution importing `socket` hit the guardrail. An allocation beyond the memory ceiling was terminated.
 
 The Flagsmith API needs per-arm data to publish probabilities. The official [experiment analysis docs](https://docs.flagsmith.com/experimentation/analyse-an-experiment) specify 50 identities and five conversions per arm for occurrence metrics.
+
+## 2026-11-27 · Generation 1 · Measured coding trials
+
+Arena `arena-bfd9dfded6`, Flagsmith experiment `5`. Planned 210 identities across 60 difficulty-tagged tasks with scheduling seed `20261127`. Ran 70 trials per difficulty with a fixed completion cap of 1024 tokens, generation seed `417` and temperature `0.2`. The model was Qwen2.5-Coder-1.5B-Instruct Q4_K_M through Ollama 0.40.18. The GGUF SHA-256 was `cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046`.
+
+| Genome | N | Passed | Pass rate | Wilson 95% interval | Completion tokens per task | Flagsmith win probability | Guardrail trials |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| G01 Direct baseline | 64 | 37 | 57.8% | 45.6–69.1% | 89.6 | Control | 0 |
+| G02 Plan first | 66 | 31 | 47.0% | 35.4–58.8% | 244.4 | 8.744% | 1 |
+| G03 Self-critique | 80 | 16 | 20.0% | 12.7–30.0% | 566.3 | <0.001% | 42 |
+
+After all 210 trials completed, Flagsmith returned exactly the same 210 exposures and 84 conversions as the trial log. The per-variant assignment check returned `p = 0.33766`. Results were computed at `2026-11-27T17:11:29.183186Z`. The policies required at least 95% win probability, at most 700 completion tokens per task and zero sandbox guardrail breaches. G02 and G03 were rejected on sandbox guardrails, and their measured win probabilities were below threshold. Both completed within budget. Flagsmith concluded with `control` and kept G01. No challenger advanced to holdout.
+
+## 2026-11-27 · G04 mutation and generation 2 setup
+
+Ollama generated child `G04` from six distinct failed G01 arena tasks and used 275 completion tokens for the mutation itself. The audit log records the six arena trial identities. The generation 2 preflight `arena-f79b2f876c` stopped before any exposure or trial when Flagsmith required all existing flag variants in the rollout payload. The retry uses zero weights for historical variants and the original plan size and seed.
+
+## 2026-11-27 · Generation 2 · Measured coding trials
+
+Arena `arena-bb3e4a53fa`, Flagsmith experiment `7`. The fixed 180-trial plan used 60 trials per difficulty, the same Qwen2.5-Coder model and quantization, and the same task seed, generation settings and selection thresholds as generation 1. The audience rollout assigned G01 and G04 at equal weights.
+
+| Genome | N | Passed | Pass rate | Wilson 95% interval | Completion tokens per task | Flagsmith win probability | Guardrail trials |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| G01 Direct baseline | 90 | 43 | 47.8% | 37.8–58.0% | 93.1 | Control | 0 |
+| G04 Failure-driven strategy | 90 | 39 | 43.3% | 33.6–53.6% | 87.5 | 26.616% | 0 |
+
+After all 180 trials finished, Flagsmith returned 90 exposures per arm and conversion counts matching all 82 local passes. Results were computed at `2026-11-27T17:16:50.256734Z`. G04 was inconclusive at the 95% win threshold despite passing the resource and sandbox checks. Flagsmith completed the experiment with the control rollout. Fresh ordinary identities still served G01. No proposal, holdout release evidence, or champion change was produced by either measured round.
+
+**Simulation on measured evidence.** At a 25% minimum win probability, the policy simulator selected G04 with a 100-token budget and rejected it with an 80-token budget. The actual 700-token policy did not reject a strategy for cost. The simulation never changed the flag or the recorded decision.

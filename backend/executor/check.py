@@ -47,10 +47,12 @@ def main():
     assert execute("def answer(): return 42", tests).passed
     assert execute("def answer(): return 41", tests).category == "tests"
     assert execute("import socket\ndef answer(): return 42", tests).guardrail
+    exhausted = run_container({"probe.py": "memory = bytearray(192 * 1024 * 1024)"}, ["python", "probe.py"])
+    assert exhausted.returncode == 137 or "MemoryError" in exhausted.stderr, "Memory limit was not enforced."
     try:
         run_container({"probe.py": "while True: pass"}, ["python", "probe.py"], timeout=3)
     except subprocess.TimeoutExpired:
-        print("Executor: pass, failure, blocked socket import, runaway deadline verified.")
+        print("Executor: pass, failure, blocked socket import, memory ceiling and runaway deadline verified.")
     else:
         raise RuntimeError("The runaway program was not stopped.")
 

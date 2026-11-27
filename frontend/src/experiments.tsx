@@ -96,7 +96,7 @@ export function ArenaPage({ data, arena, snapshot, streamOpen, streamError, refr
   const [creating, setCreating] = useState(false)
   const trials = snapshot?.trials ?? []
   const champion = data.genomes.find(genome => genome.id === data.champion_id)
-  const active = data.arenas.some(round => round.active_slot === 1)
+  const active = data.arenas.some(round => round.active_slot === 1) || data.releases.some(release => release.status === 'pending')
   const received = snapshot ? trials.length : null
   return <div className="page-stack">
     <div className="glass arena-banner"><div className="banner-context"><div className="banner-icon"><FlaskConical size={22} /></div><div>

@@ -8,7 +8,7 @@ import { Chip, Empty, FlagsmithLink, Notice, number, Panel, percent, statusTone,
 type GenomeNode = Node<{ label: string; status: string; selected: boolean; parent: boolean; children: boolean }, 'genome'>
 
 function FlowGenome({ id, data }: NodeProps<GenomeNode>) {
-  return <div className={`flow-genome ${data.selected ? 'is-selected' : ''}`}>
+  return <div className={`flow-genome node-${statusTone(data.status)} ${data.selected ? 'is-selected' : ''}`}>
     {data.parent && <Handle type="target" position={Position.Top} isConnectable={false} />}
     <div><span className="mono">{id}</span><Chip tone={statusTone(data.status)}>{data.status}</Chip></div>
     <strong>{data.label}</strong>
@@ -130,7 +130,9 @@ function ReviewForm({ path, label, genomeId, declinePath, refresh }: {
   </form>
 }
 
-function ProposalCard({ proposal, refresh }: { proposal: Proposal; refresh: () => Promise<void> }) {
+function ProposalCard({ proposal, approval, refresh }: {
+  proposal: Proposal; approval?: State['approvals'][number]; refresh: () => Promise<void>
+}) {
   const holdout = proposal.evidence.holdout
   return <article className="proposal"><div className="proposal-title"><div><h3>{proposal.genome_id} release proposal</h3><p className="mono">{proposal.arena_id}</p></div>
     <Chip tone={statusTone(proposal.status)}>{words(proposal.status)}</Chip></div>
@@ -147,6 +149,7 @@ function ProposalCard({ proposal, refresh }: { proposal: Proposal; refresh: () =
       </tbody></table></div>
       <Diff text={proposal.evidence.prompt_diff} /><FlagsmithLink href={proposal.evidence.flagsmith_url} />
     </details>
+    {approval && <Notice><strong>Approved by {approval.who}</strong><p>{timestamp(approval.when)} · {approval.notes}</p></Notice>}
     {proposal.status === 'awaiting_approval' && holdout.verified &&
       <ReviewForm path={`/proposals/${proposal.id}/approve`} declinePath={`/proposals/${proposal.id}/decline`}
         label={`Approve ${proposal.genome_id} release`} refresh={refresh} />}
@@ -183,7 +186,8 @@ export function ReleasesPage({ data, refresh }: { data: State; refresh: () => Pr
   return <div className="page-stack">
     <div className="arena-grid release-grid">
       <Panel title="Release proposals" subtitle="Approval requires a verified holdout">
-        {data.proposals.length ? <div className="proposals">{data.proposals.map(proposal => <ProposalCard key={proposal.id} proposal={proposal} refresh={refresh} />)}</div>
+        {data.proposals.length ? <div className="proposals">{data.proposals.map(proposal => <ProposalCard key={proposal.id} proposal={proposal}
+          approval={data.approvals.find(approval => approval.proposal_id === proposal.id)} refresh={refresh} />)}</div>
           : <Empty title="No release proposals" detail="Eligible genomes appear after holdout verification." icon={<ShieldCheck size={22} />} />}
       </Panel>
       <Panel title="Restore a champion" subtitle={`Currently serving ${data.champion_id}`}>
