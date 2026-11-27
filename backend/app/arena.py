@@ -124,7 +124,8 @@ def run_arena(db, arena_id, workers=3):
 
         feature, metric, audience = adapter.ensure_arena(flag, arena.champion_id, arena.challengers)
         options = {item["value"]: item["id"] for item in feature["variants"]}
-        allocations = {options[key]: 100 / len(genomes) for key in arena.challengers}
+        allocations = {variant: 100 / len(genomes) if genome in arena.challengers else 0
+                       for genome, variant in options.items()}
         experiment = adapter.create_experiment(f"DARWIN | {arena.id}",
                                                "Prompt strategy changes hidden-test pass probability.",
                                                feature["id"], metric, arena.champion_id, allocations, audience)
