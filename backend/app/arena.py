@@ -1,0 +1,247 @@
+import os
+import time
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict
+from uuid import uuid4
+
+from sqlalchemy import select as query
+from sqlalchemy.exc import IntegrityError
+
+from backend.app.benchmark import load, planned_tasks
+from backend.executor import execute, extract_code
+from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
+from backend.models import Arena, Genome, Trial, Workspace, audit, utcnow
+from backend.policy import SelectionPolicy, sample_ratio_p_value, select, summarize
+from backend.providers import ChatProvider, InferenceError, ModelSettings
+
+
+BASELINE = "Implement the requested Python function directly. Return the final code in one Python code block."
+STRATEGIES = [
+    ("G02", "Plan first", "Think through the function contract and edge cases before implementing. Briefly plan the algorithm, including how to handle empty inputs, duplicate values and boundary conditions when relevant. Then return the final code in one Python code block.",
+     "Test whether explicit planning improves correctness on boundary cases."),
+    ("G03", "Self-critique", "Work out an implementation privately in your response, then challenge it with concrete counterexamples. Check the exact return type, tie breaking, negative inputs and boundary cases where relevant. Correct any issue you find and finish with exactly one Python code block containing only the final implementation.",
+     "Test whether a counterexample pass catches contract and edge-case mistakes."),
+]
+
+
+class ArenaError(RuntimeError):
+    pass
+
+
+def seed(db):
+    with db.begin() as session:
+        if session.get(Workspace, 1):
+            return
+        settings = ModelSettings.from_env().model_dump()
+        session.add(Genome(id="G01", name="Direct baseline", prompt=BASELINE,
+                           rationale="Direct implementation with fixed inference settings.", settings=settings))
+        session.flush()
+        for genome_id, name, prompt, reason in STRATEGIES:
+            session.add(Genome(id=genome_id, name=name, parent_id="G01", prompt=prompt,
+                               rationale=reason, settings=settings.copy()))
+        workspace = Workspace(id=1, champion_id="G01", flag=os.getenv("DARWIN_FLAG", "darwin_strategy"))
+        session.add(workspace)
+        audit(session, "workspace_initialized", champion="G01")
+
+
+def get_arena(session, arena_id):
+    arena = session.get(Arena, arena_id)
+    if arena is None:
+        raise ArenaError(f"Arena {arena_id} was not found.")
+    return arena
+
+
+def transition(session, arena, status, reason=None):
+    before = arena.status
+    arena.status = status
+    arena.reason = reason
+    if status in {"closed", "released", "abandoned"}:
+        arena.active_slot = None
+        arena.finished_at = utcnow()
+    audit(session, "arena_transition", arena_id=arena.id, previous=before, status=status, reason=reason)
+
+
+def create_arena(db, challengers, size, seed_value, policy):
+    if len(set(challengers)) != len(challengers) or not 1 <= len(challengers) <= 2:
+        raise ArenaError("Choose one or two distinct challengers.")
+    minimum = 60 * (len(challengers) + 1)
+    if not minimum <= size <= 2000:
+        raise ArenaError(f"Choose a fixed sample size between {minimum} and 2000 trials.")
+    tasks = planned_tasks(load("arena"), size, seed_value)
+    arena_id = f"arena-{uuid4().hex[:10]}"
+    try:
+        with db.begin() as session:
+            workspace = session.get(Workspace, 1)
+            champion = session.get(Genome, workspace.champion_id)
+            for genome_id in challengers:
+                candidate = session.get(Genome, genome_id)
+                if not candidate or candidate.id == champion.id or candidate.settings != champion.settings:
+                    raise ArenaError("Challengers must differ from the champion and share its fixed model settings.")
+            arena = Arena(id=arena_id, status="planned", active_slot=1, champion_id=champion.id,
+                          challengers=challengers, size=size, seed=seed_value, policy=asdict(policy))
+            session.add(arena)
+            session.flush()
+            session.add_all(Trial(id=f"trial-{uuid4()}", arena_id=arena_id, ordinal=index,
+                                  split="arena", task_id=task.id, difficulty=task.difficulty)
+                            for index, task in enumerate(tasks, 1))
+            audit(session, "arena_planned", arena_id=arena_id, size=size, seed=seed_value,
+                  champion=champion.id, challengers=challengers, policy=arena.policy)
+    except IntegrityError as error:
+        raise ArenaError("Another arena or release already owns the active slot.") from error
+    return arena_id
+
+
+def score(provider, genome, task):
+    started = time.monotonic()
+    try:
+        generated = provider.generate(genome.prompt, task.prompt, ModelSettings.model_validate(genome.settings))
+    except InferenceError as error:
+        return {"passed": False, "category": "inference", "detail": str(error),
+                "latency_ms": round((time.monotonic() - started) * 1000)}
+    result = execute(extract_code(generated.output), task.tests)
+    return {"passed": result.passed, "tokens": generated.tokens, "guardrail": result.guardrail,
+            "latency_ms": round((time.monotonic() - started) * 1000), "category": result.category,
+            "detail": result.detail, "output": generated.output[:30_000]}
+
+
+def run_arena(db, arena_id, workers=3):
+    adapter = FlagsmithAdapter()
+    provider = None
+    try:
+        with db.begin() as session:
+            arena = get_arena(session, arena_id)
+            if arena.status != "planned":
+                raise ArenaError("Only a planned arena can start.")
+            flag = session.get(Workspace, 1).flag
+            genomes = {key: session.get(Genome, key) for key in [arena.champion_id, *arena.challengers]}
+            trials = session.scalars(query(Trial).where(Trial.arena_id == arena.id).order_by(Trial.ordinal)).all()
+            transition(session, arena, "starting")
+
+        feature, metric, audience = adapter.ensure_arena(flag, arena.champion_id, arena.challengers)
+        options = {item["value"]: item["id"] for item in feature["variants"]}
+        allocations = {options[key]: 100 / len(genomes) for key in arena.challengers}
+        experiment = adapter.create_experiment(f"DARWIN | {arena.id}",
+                                               "Prompt strategy changes hidden-test pass probability.",
+                                               feature["id"], metric, arena.champion_id, allocations, audience)
+        experiment_id = experiment["id"]
+        with db.begin() as session:
+            row = get_arena(session, arena_id)
+            row.experiment_id = experiment_id
+            row.experiment_url = adapter.experiment_url(experiment_id)
+            row.metric_id = metric
+            row.variant_ids = {key: options[key] for key in arena.challengers}
+            audit(session, "flagsmith_experiment_created", arena_id=arena_id, experiment_id=experiment_id)
+        started = adapter.experiment_api(f"experiments/{experiment_id}/start/", method="POST")
+        if started["status"] != "running":
+            raise ArenaError("Flagsmith did not start the experiment.")
+        default = adapter.serving_flag(flag, f"serve-{uuid4()}")
+        if default.value != arena.champion_id or (default.experiment and default.experiment.in_experiment):
+            raise ArenaError("The Flagsmith experiment leaked outside its intended trial audience.")
+        with db.begin() as session:
+            transition(session, get_arena(session, arena_id), "running")
+        print(f"{arena_id} | {len(trials)} planned trials | {adapter.experiment_url(experiment_id)}", flush=True)
+        provider = ChatProvider(genomes[arena.champion_id].settings["provider"])
+        tasks = {task.id: task for task in load("arena")}
+
+        def run_trial(trial):
+            try:
+                value, variant = adapter.evaluate(flag, trial.id, experiment_id, arena=True)
+                if value not in genomes or variant != ("control" if value == arena.champion_id else value.lower()):
+                    raise FlagsmithError("Flagsmith returned an unexpected strategy or variant key.")
+            except Exception as error:
+                return trial.id, {"passed": False, "category": "assignment", "detail": str(error)[:600]}
+            outcome = score(provider, genomes[value], tasks[trial.task_id])
+            adapter.track_trial(trial.id, outcome["passed"])
+            return trial.id, {**outcome, "genome_id": value, "variant_key": variant}
+
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = [executor.submit(run_trial, trial) for trial in trials]
+            for count, future in enumerate(as_completed(futures), 1):
+                trial_id, outcome = future.result()
+                with db.begin() as session:
+                    record = session.get(Trial, trial_id)
+                    for attribute, value in outcome.items():
+                        setattr(record, attribute, value)
+                    record.completed_at = utcnow()
+                if count % 15 == 0 or count == len(trials):
+                    print(f"{arena_id} | {count}/{len(trials)} trials completed", flush=True)
+        adapter.sdk.flush_events()
+        with db.begin() as session:
+            transition(session, get_arena(session, arena_id), "awaiting_results")
+        return analyze(db, arena_id, adapter)
+    except Exception as error:
+        with db.begin() as session:
+            current = get_arena(session, arena_id)
+            if current.status in {"starting", "running"}:
+                transition(session, current, "interrupted", str(error)[:600])
+        raise
+    finally:
+        if provider:
+            provider.close()
+        adapter.close()
+
+
+def analyze(db, arena_id, adapter):
+    with db() as session:
+        arena = get_arena(session, arena_id)
+        if arena.status != "awaiting_results":
+            raise ArenaError("Analysis is available after the predefined arena sample finishes.")
+        flag = session.get(Workspace, 1).flag
+        trials = session.scalars(query(Trial).where(Trial.arena_id == arena.id, Trial.split == "arena")).all()
+    if len(trials) != arena.size or any(record.completed_at is None for record in trials):
+        raise ArenaError("Analysis requires the complete planned sample.")
+    path = f"experiments/{arena.experiment_id}/results/"
+    try:
+        adapter.experiment_api(path + "refresh/", method="POST")
+    except FlagsmithError as error:
+        if "429" not in str(error):
+            raise
+    by_genome = defaultdict(list)
+    for trial in trials:
+        by_genome[trial.genome_id].append(trial)
+    keys = {arena.champion_id: "control", **{key: key.lower() for key in arena.challengers}}
+    local = {genome: summarize(by_genome[genome]) for genome in keys}
+    issue = None
+    if any(trial.category in {"assignment", "inference", "infrastructure"} for trial in trials):
+        issue = "Assignment, inference or sandbox infrastructure failed on at least one trial."
+    deadline = time.monotonic() + 45
+    while True:
+        result = adapter.experiment_api(path)["results"] or {}
+        payload = result.get("payload") or {}
+        metric = next((item for item in payload.get("metrics", []) if item["metric_id"] == arena.metric_id), {})
+        observed = metric.get("variants", {})
+        reconciled = all(observed.get(key, {}).get("n", 0) == local[genome]["n"] and
+                         observed.get(key, {}).get("sum", 0) == local[genome]["passes"]
+                         for genome, key in keys.items())
+        if metric and (reconciled or issue) or time.monotonic() >= deadline:
+            break
+        time.sleep(3)
+    if not metric or not reconciled and not issue:
+        raise ArenaError("Flagsmith results have not reconciled with the trial logs. Retry analyze after ingestion.")
+    srm = payload.get("srm_p_value")
+    local_srm = sample_ratio_p_value([item["n"] for item in local.values()])
+    if (srm is not None and srm < 0.01) or (local_srm is not None and local_srm < 0.01):
+        issue = issue or "Sample ratio mismatch (p < 0.01)."
+    arms = []
+    for genome, key in keys.items():
+        arm = local[genome]
+        chance = (metric.get("inference", {}).get(key) or {}).get("chance_to_win")
+        if min(arm["n"], local[arena.champion_id]["n"]) < 50 or min(arm["passes"], local[arena.champion_id]["passes"]) < 5:
+            chance = None
+        arms.append({**arm, "genome_id": genome, "variant_key": key, "role": "control" if key == "control" else "challenger",
+                     "win_probability": chance})
+    decision = select(arms, SelectionPolicy(**arena.policy), issue)
+    with db.begin() as session:
+        current = get_arena(session, arena_id)
+        if current.status != "awaiting_results":
+            raise ArenaError("This arena was already analyzed.")
+        current.decision = {**decision, "assignment_p_value": local_srm}
+        current.flagsmith_results = result
+        transition(session, current, "holdout_required" if decision["winner"] else "closing", decision["reason"])
+    if not decision["winner"]:
+        adapter.complete(arena.experiment_id)
+        adapter.verify_default(flag, arena.champion_id)
+        with db.begin() as session:
+            transition(session, get_arena(session, arena_id), "closed", decision["reason"])
+    return decision

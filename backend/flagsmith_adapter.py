@@ -99,21 +99,24 @@ class FlagsmithAdapter:
     def experiment_url(self, experiment_id):
         return f"{self.dashboard}/project/{self.project}/environment/{self.environment}/experiments/{experiment_id}"
 
-    def create_experiment(self, name, hypothesis, feature, metric, control, allocations):
+    def create_experiment(self, name, hypothesis, feature, metric, control, allocations, audience=None):
+        rollout = {
+            "enabled": True,
+            "rollout_percentage": 100,
+            "feature_state_value": {"type": "string", "value": control},
+            "multivariate_feature_state_values": [
+                {"multivariate_feature_option": variant, "percentage_allocation": weight}
+                for variant, weight in allocations.items()
+            ],
+        }
+        if audience is not None:
+            rollout["audience"] = {"match": "all", "segment_ids": [audience]}
         return self.experiment_api("experiments/", method="POST", body={
             "feature": feature,
             "name": name,
             "hypothesis": hypothesis,
             "metrics": [{"metric": metric, "expected_direction": "increase"}],
-            "experiment_rollout": {
-                "enabled": True,
-                "rollout_percentage": 100,
-                "feature_state_value": {"type": "string", "value": control},
-                "multivariate_feature_state_values": [
-                    {"multivariate_feature_option": variant, "percentage_allocation": weight}
-                    for variant, weight in allocations.items()
-                ],
-            },
+            "experiment_rollout": rollout,
         })
 
     def complete(self, experiment_id, variant=None):
@@ -122,8 +125,9 @@ class FlagsmithAdapter:
             decision = {"rollout_decision": "variant", "rollout_variant": variant}
         return self.experiment_api(f"experiments/{experiment_id}/complete/", method="POST", body=decision)
 
-    def evaluate(self, flag_name, identity, experiment_id):
-        flag = self.sdk.get_experiment_flag(flag_name, identifier=identity)
+    def evaluate(self, flag_name, identity, experiment_id, *, arena=False):
+        traits = {"darwin_cohort": "arena"} if arena else None
+        flag = self.sdk.get_experiment_flag(flag_name, identifier=identity, traits=traits)
         experiment = getattr(flag, "experiment", None)
         if (not flag.enabled or not experiment or not experiment.in_experiment
                 or str(experiment.id) != str(experiment_id) or not flag.variant):
@@ -139,3 +143,44 @@ class FlagsmithAdapter:
 
     def close(self):
         self.sdk.close()
+
+    def ensure_arena(self, flag_name, champion, challengers):
+        warehouses = self.experiment_api("warehouse-connections/")
+        if not any(item["status"] == "connected" for item in collection(warehouses)):
+            raise FlagsmithError("Flagsmith requires a connected experiment warehouse.")
+        segments = self.cli("segment", "list")
+        audience = next((item for item in segments if item["name"] == "darwin-arena"), None)
+        if audience is None:
+            audience = self.cli("segment", "create", "darwin-arena", "--rules", "-", body={
+                "type": "ALL", "rules": [], "conditions": [
+                    {"operator": "EQUAL", "property": "darwin_cohort", "value": "arena"},
+                ],
+            })
+        features = self.cli("feature", "list")
+        if not any(item["name"] == flag_name for item in features):
+            self.cli("feature", "create", flag_name, "--value", champion, "--enabled")
+        self.verify_default(flag_name, champion)
+        feature = self.cli("feature", "get", flag_name)
+        variants = {item["key"]: item for item in feature.get("variants", [])}
+        for genome in challengers:
+            if genome.lower() not in variants:
+                self.cli("feature", "variant", "add", flag_name, "--value", genome,
+                         "--key", genome.lower(), "--weight", "0")
+        feature = self.cli("feature", "get", flag_name)
+        metrics = collection(self.experiment_api("experiment-metrics/"))
+        metric = next((item for item in metrics if item["name"] == "DARWIN hidden tests passed"), None)
+        if metric is None:
+            metric = self.experiment_api("experiment-metrics/", method="POST", body={
+                "name": "DARWIN hidden tests passed", "aggregation": "occurrence", "direction": "up",
+                "definition": {"version": 1, "event": "darwin_trial_passed"},
+            })
+        return feature, metric["id"], audience["id"]
+
+    def verify_default(self, flag_name, expected):
+        flag = self.serving_flag(flag_name)
+        if not flag.enabled or flag.value != expected:
+            raise FlagsmithError(f"Expected Flagsmith to serve {expected}, got {flag.value!r}.")
+
+
+def collection(response):
+    return response.get("results", []) if isinstance(response, dict) else response
