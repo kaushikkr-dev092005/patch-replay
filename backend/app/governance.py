@@ -83,13 +83,24 @@ def holdout(db, arena_id, workers=3):
     with db.begin() as session:
         arena = get_arena(session, arena_id)
         rows = session.scalars(select(Trial).where(Trial.arena_id == arena.id, Trial.split == "holdout")).all()
-        results = {genome: summarize([row for row in rows if row.genome_id == genome]) for genome in genomes}
+        by_genome = {genome: [row for row in rows if row.genome_id == genome] for genome in genomes}
+        results = {genome: summarize(group) for genome, group in by_genome.items()}
         base, test = results[champion.id], results[candidate.id]
-        failed = any(row.category in {"inference", "infrastructure"} for row in rows)
-        verified = (not failed and base["n"] == test["n"] == len(tasks) and test["passes"] >= base["passes"]
-                    and test["guardrails"] == 0 and test["mean_tokens"] is not None
-                    and test["measured_tokens"] == len(tasks) and test["mean_tokens"] <= arena.policy["token_budget"])
+        checks = {
+            "matched_tasks": len(rows) == len(tasks) * len(genomes) and all(
+                len(group) == len(tasks) and {row.task_id for row in group} == tasks.keys()
+                for group in by_genome.values()
+            ),
+            "completed_trials": all(row.completed_at is not None and row.passed is not None
+                                    and row.category not in {"inference", "infrastructure"} for row in rows),
+            "non_regression": test["passes"] >= base["passes"],
+            "sandbox": test["guardrails"] == 0,
+            "token_budget": test["mean_tokens"] is not None and test["measured_tokens"] == len(tasks)
+                            and test["mean_tokens"] <= arena.policy["token_budget"],
+        }
+        verified = all(checks.values())
         proof = {"verified": verified, "results": results, "control": champion.id, "challenger": candidate.id,
+                 "checks": checks,
                  "reason": ("Holdout matched or exceeded the champion within the resource policy." if verified else
                             "Holdout did not meet the non-regression, token, sandbox or data-integrity checks.")}
         record = Proposal(id=f"proposal-{uuid4().hex[:10]}", arena_id=arena.id, genome_id=candidate.id,

@@ -52,6 +52,9 @@ services:
     profiles: [build-only]
   ollama:
     image: ollama/ollama:latest
+    environment:
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_FLASH_ATTENTION: ${OLLAMA_FLASH_ATTENTION:-1}
     ports:
       - 127.0.0.1:11434:11434
     volumes:

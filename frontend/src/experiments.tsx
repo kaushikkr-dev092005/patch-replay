@@ -147,7 +147,8 @@ function ArmCard({ arm, index }: { arm: Arm; index: number }) {
 function DecisionView({ decision }: { decision: Decision }) {
   const data = decision.arms.map(arm => ({ id: arm.genome_id, tokens: arm.mean_tokens }))
   return <>
-    <Notice><strong>{decision.winner ? `Selected ${decision.winner}` : 'Champion retained'}</strong><p>{decision.reason}</p></Notice>
+    <Notice><strong>{decision.winner ? `Selected ${decision.winner}` : 'Champion retained'}</strong><p>{decision.reason}</p>
+      {decision.budget_effect?.changed_winner && <p>Without the token budget, {decision.budget_effect.winner_without_budget} would have advanced.</p>}</Notice>
     <div className="arm-grid">{decision.arms.map((arm, index) => <ArmCard key={arm.genome_id} arm={arm} index={index} />)}</div>
     <Panel title="Completion token budget" subtitle={`Configured limit · ${number(decision.policy.token_budget)} tokens per task`}>
       <ResponsiveContainer width="100%" height={230}><BarChart data={data} margin={{ top: 20, right: 25, bottom: 4, left: 8 }}>

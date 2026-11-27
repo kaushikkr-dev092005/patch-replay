@@ -244,6 +244,10 @@ def analyze(db, arena_id, adapter):
             raise ArenaError("This arena was already analyzed.")
         current.decision = {**decision, "assignment_p_value": local_srm}
         current.flagsmith_results = result
+        if decision["budget_effect"]["changed_winner"]:
+            audit(session, "token_budget_changed_selection", arena_id=arena_id, winner=decision["winner"],
+                  token_budget=arena.policy["token_budget"], **decision["budget_effect"],
+                  reason=f"The token budget blocked {decision['budget_effect']['winner_without_budget']} from holdout.")
         transition(session, current, "holdout_required" if decision["winner"] else "closing", decision["reason"])
     if not decision["winner"]:
         adapter.complete(arena.experiment_id)

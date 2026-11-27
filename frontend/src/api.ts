@@ -29,6 +29,7 @@ export interface Decision {
   reason: string
   policy: Policy
   integrity_issue: string | null
+  budget_effect?: { changed_winner: boolean; winner_without_budget: string | null; budget_only_rejections: string[] }
 }
 
 export interface Arena {

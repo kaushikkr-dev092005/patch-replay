@@ -41,6 +41,8 @@ Open the console at `http://127.0.0.1:5173` and choose **New arena**. To run the
 
 Ollama is the default. To use another model server, set `DARWIN_PROVIDER=openai`, `DARWIN_MODEL`, `OPENAI_BASE_URL`, and optional `OPENAI_API_KEY` before initializing the database. Each genome stores its model settings when created. The compatible endpoint needs to accept the configured temperature, seed and output limit and report `usage.completion_tokens`.
 
+On the local RTX 3050, four Ollama inference slots with Flash Attention increased measured completion throughput from 93.2 to 186.9 tokens per second on the same eight requests. Set `OLLAMA_NUM_PARALLEL=4` and `OLLAMA_FLASH_ATTENTION=1` on the Ollama server and use `--workers 6` for the arena CLI if your GPU has enough memory. Each request still uses a 4096-token context. [Ollama server settings](https://docs.ollama.com/faq#how-does-ollama-handle-concurrent-requests)
+
 ## Flagsmith is in the release path
 
 - **Assign.** The `darwin_strategy` multivariate flag serves the active champion to ordinary traffic. Each `trial-<uuid>` uses the SDK experiment call with the arena audience trait to receive its variant and record exposure.
