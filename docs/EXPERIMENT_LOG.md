@@ -60,6 +60,8 @@ The pilot prompts encoded general lessons from earlier arena failures. The holdo
 
 Qwen2.5-Coder-3B Q4_K_M, Ollama manifest `f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225`, completed the same 60-task development set. Its checklist prompt passed 32/60 and averaged 135.6 completion tokens. Its direct prompt passed 40/60 and averaged 103.6 completion tokens. Both recorded zero sandbox breaches. The direct prompt and 3B model were frozen as challenger G05 before either live round. This tests a complete genome change, including the model and prompt.
 
+The 3B configuration check generated 1,280 completion tokens across each of two matched eight-request runs. Four slots took 9.08 seconds at 141.0 tokens per second. Three slots took 21.97 seconds at 58.3 tokens per second on this machine. Ollama reported 94% GPU placement for the 3B model. Both live rounds use the measured faster four-slot configuration and batch one model at a time.
+
 ### Live follow-up plan recorded before start
 
 | Round | Control | Challenger | Planned identities | Task seed | Minimum Flagsmith win probability | Mean token budget |
@@ -68,3 +70,30 @@ Qwen2.5-Coder-3B Q4_K_M, Ollama manifest `f72c60cabf6237b07f6e632b2c48d533cef25e
 | Standard budget | G01 | G05 | 480 | 2026112704 | 95% | 700 |
 
 Both rounds use the same fixed provider settings apart from the declared model difference between genomes. Each trial generates a new model response and uses the same isolated pytest runner. Flagsmith assigns independent identities, and the shuffled plan schedules 160 trials per difficulty. Both policies require a complete sample, valid Flagsmith evidence and zero sandbox guardrail breaches. The constrained round tests whether a low completion ceiling changes actual advancement under the full policy. The standard round tests the regular release policy. Only a qualifying standard-round winner proceeds to the existing 30-task holdout. The original non-regression, sandbox and budget rules still apply there.
+
+### Constrained-budget outcome · Flagsmith 8
+
+Arena `arena-4c4b51f677` completed all 480 live trials. Flagsmith and the local log agreed on 226 control exposures and 107 conversions, and on 254 challenger exposures and 172 conversions. G01 averaged 94.8 completion tokens per task. G05 averaged 99.5 tokens, with a 99.986% probability of beating control. Two G05 trials hit real execution deadlines because a generated loop never advanced. The sandbox gate rejected G05 independently of its cost. The 64-token budget therefore did not change the live decision. The experiment closed on G01.
+
+### Standard-budget outcome · Flagsmith 9
+
+Arena `arena-b4d663b0c3` completed all 480 live trials. G01 passed 115/233 tasks (49.4%) at 95.3 completion tokens per task. G05 passed 148/247 (59.9%) at 98.7 completion tokens per task. The Flagsmith exposure and conversion totals exactly matched the local records. G05 recorded zero guardrail breaches and Flagsmith returned a 98.151% win probability, so the standard 700-token policy advanced G05 to holdout.
+
+### Live holdout · proposal `proposal-47513915d7`
+
+Both genomes ran once on each of the same 30 reserved tasks, for 60 completed Ollama and Docker trials. The holdout file matched the original committed benchmark. Its SHA-256 was `041d0113b87bf89eb421c0d46d5c43010dab7aee0a3bba33ed727be151c802e1`.
+
+| Genome | Passed | Pass rate | Completion tokens per task | Guardrail trials |
+| --- | ---: | ---: | ---: | ---: |
+| G01 | 18/30 | 60.0% | 77.6 | 0 |
+| G05 | 20/30 | 66.7% | 84.4 | 0 |
+
+DARWIN recorded `holdout_verified` with all five checks true: matched task sets, completed valid trials, non-regression, sandbox guardrails, and token budget. G05 is awaiting human approval. Ordinary identities still serve G01.
+
+The post-run audit resolved all six recorded mutation input identities to failed arena trials. Their task IDs were disjoint from the 30 holdout task IDs. The mutation regression also verifies that an available holdout row is excluded from the model input.
+
+### Isolated live budget verification plan
+
+The constrained-round code showed a missing loop increment. Based on that arena failure, G06 adds a prompt constraint to use finite `for` loops and keep loop inputs stable. Its arena-only pilot passed 37/60 tasks at 94.0 mean completion tokens. The 60-task pilot and eight additional checks of the failing arena task had zero sandbox breaches. The G06 prompt used no holdout examples or outcomes.
+
+The verification round uses the separate `darwin_budget_strategy` flag and `darwin-budget-proof.sqlite3` workspace. This preserves G05's verified proposal on `darwin_strategy`. The predeclared sample is 600 identities, balanced at 200 per difficulty, with task seed `2026112705`. It compares G06 with the pinned G01 control at the original 95% win threshold and 64-token completion budget. It must finish all planned trials and clear the unchanged non-budget gates before a rejection can count as budget-only.
