@@ -57,3 +57,14 @@ The following measured development pilots used arena tasks only. They completed 
 | 60 tasks, draft selection | 27/60 | Draft selection 29/60 | Draft selection 0 |
 
 The pilot prompts encoded general lessons from earlier arena failures. The holdout was retained as a separate unseen evaluation.
+
+Qwen2.5-Coder-3B Q4_K_M, Ollama manifest `f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225`, completed the same 60-task development set. Its checklist prompt passed 32/60 and averaged 135.6 completion tokens. Its direct prompt passed 40/60 and averaged 103.6 completion tokens. Both recorded zero sandbox breaches. The direct prompt and 3B model were frozen as challenger G05 before either live round. This tests a complete genome change, including the model and prompt.
+
+### Live follow-up plan recorded before start
+
+| Round | Control | Challenger | Planned identities | Task seed | Minimum Flagsmith win probability | Mean token budget |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Constrained budget | G01 | G05 | 480 | 2026112703 | 95% | 64 |
+| Standard budget | G01 | G05 | 480 | 2026112704 | 95% | 700 |
+
+Both rounds use the same fixed provider settings apart from the declared model difference between genomes. Each trial generates a new model response and uses the same isolated pytest runner. Flagsmith assigns independent identities, and the shuffled plan schedules 160 trials per difficulty. Both policies require a complete sample, valid Flagsmith evidence and zero sandbox guardrail breaches. The constrained round tests whether a low completion ceiling changes actual advancement under the full policy. The standard round tests the regular release policy. Only a qualifying standard-round winner proceeds to the existing 30-task holdout. The original non-regression, sandbox and budget rules still apply there.
