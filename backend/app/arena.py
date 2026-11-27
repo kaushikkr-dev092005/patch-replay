@@ -31,6 +31,7 @@ class ArenaError(RuntimeError):
 
 def seed(db):
     with db.begin() as session:
+        write_lock(session)
         if session.get(Workspace, 1):
             return
         settings = ModelSettings.from_env().model_dump()
@@ -236,6 +237,7 @@ def analyze(db, arena_id, adapter):
                      "win_probability": chance})
     decision = select(arms, SelectionPolicy(**arena.policy), issue)
     with db.begin() as session:
+        write_lock(session)
         current = get_arena(session, arena_id)
         if current.status != "awaiting_results":
             raise ArenaError("This arena was already analyzed.")

@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from backend.app.arena import ArenaError, analyze, create_arena, get_arena, run_arena, seed
-from backend.app.governance import Unauthorized, apply_release, approve, authorize, holdout, prompt_diff, rollback
+from backend.app.governance import Unauthorized, apply_release, approve, authorize, holdout, prompt_diff, reject, rollback
 from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
 from backend.models import Approval, Arena, Audit, Genome, Proposal, Release, Trial, Workspace, audit, database
 from backend.policy import SelectionPolicy, select as select_candidate, summarize
@@ -213,6 +213,11 @@ def genome_detail(genome_id: str, request: Request):
 @app.post("/api/proposals/{proposal_id}/approve")
 def approve_proposal(proposal_id: str, body: Review, request: Request, token: Token = ""):
     return serialize(approve(request.app.state.db, proposal_id, body.who, body.notes, token))
+
+
+@app.post("/api/proposals/{proposal_id}/decline")
+def decline_proposal(proposal_id: str, body: Review, request: Request, token: Token = ""):
+    return serialize(reject(request.app.state.db, proposal_id, body.who, body.notes, token))
 
 
 @app.post("/api/releases/rollback")

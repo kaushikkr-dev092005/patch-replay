@@ -136,6 +136,28 @@ def approve(db, proposal_id, who, notes, token):
     return apply_release(db, operation.id)
 
 
+def reject(db, proposal_id, who, notes, token):
+    authorize(token)
+    who, notes = review_fields(who, notes)
+    with db.begin() as session:
+        write_lock(session)
+        proposal = session.get(Proposal, proposal_id)
+        if proposal is None or proposal.status != "awaiting_approval":
+            raise ArenaError("Only a proposal awaiting approval can be declined.")
+        arena = get_arena(session, proposal.arena_id)
+        if arena.status != "awaiting_approval" or pending_release(session):
+            raise ArenaError("The proposal cannot be declined in the current state.")
+        adapter = FlagsmithAdapter()
+        try:
+            complete_control(adapter, arena, session.get(Workspace, 1).flag)
+        finally:
+            adapter.close()
+        proposal.status = "declined"
+        audit(session, "human_declined", arena_id=arena.id, actor=who, proposal=proposal.id, notes=notes)
+        transition(session, arena, "closed", f"Release declined by {who}.")
+        return proposal
+
+
 def rollback(db, genome_id, who, notes, token):
     authorize(token)
     who, notes = review_fields(who, notes)

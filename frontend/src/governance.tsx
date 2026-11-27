@@ -48,7 +48,8 @@ export function LineagePage({ data }: { data: State }) {
     for (const genome of data.genomes) {
       const depth = genome.parent_id ? (depths[genome.parent_id] ?? 0) + 1 : 0
       depths[genome.id] = depth
-      ;(byDepth[depth] ??= []).push(genome.id)
+      const row = byDepth[depth] ??= []
+      row.push(genome.id)
       if (genome.parent_id) edges.push({ id: `${genome.parent_id}-${genome.id}`, source: genome.parent_id, target: genome.id,
         style: { stroke: '#798a7e', strokeWidth: 1.5 }, type: 'smoothstep' })
     }
@@ -96,31 +97,36 @@ export function LineagePage({ data }: { data: State }) {
   </div>
 }
 
-function ReviewForm({ path, label, genomeId, refresh }: { path: string; label: string; genomeId?: string; refresh: () => Promise<void> }) {
+function ReviewForm({ path, label, genomeId, declinePath, refresh }: {
+  path: string; label: string; genomeId?: string; declinePath?: string; refresh: () => Promise<void>
+}) {
   const [who, setWho] = useState('')
   const [notes, setNotes] = useState('')
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  async function submit(target: string, form: HTMLFormElement | null) {
+    if (!form?.reportValidity()) return
     setError('')
     setLoading(true)
     try {
-      await post(path, { who, notes, ...(genomeId ? { genome_id: genomeId } : {}) }, token)
+      await post(target, { who, notes, ...(genomeId ? { genome_id: genomeId } : {}) }, token)
       setToken('')
       await refresh()
     } catch (failure) { setError((failure as Error).message) }
     finally { setLoading(false) }
   }
 
-  return <form className="form-stack review-form" onSubmit={event => void submit(event)}>
+  return <form className="form-stack review-form" onSubmit={event => event.preventDefault()}>
     <div className="form-grid"><label className="label">Reviewer name<input value={who} onChange={e => setWho(e.target.value)} required maxLength={100} /></label>
       <label className="label">Approval token<input type="password" value={token} onChange={e => setToken(e.target.value)} required autoComplete="off" /></label></div>
     <label className="label">Review notes<textarea value={notes} onChange={e => setNotes(e.target.value)} required maxLength={2000} rows={2} /></label>
     {error && <Notice error>{error}</Notice>}
-    <div><button className="button primary" disabled={loading}>{loading ? 'Applying…' : label} <ArrowRight size={16} /></button></div>
+    <div className="banner-actions"><button className="button primary" type="button" disabled={loading}
+      onClick={event => void submit(path, event.currentTarget.form)}>{loading ? 'Applying…' : label} <ArrowRight size={16} /></button>
+      {declinePath && <button className="button secondary" type="button" disabled={loading}
+        onClick={event => void submit(declinePath, event.currentTarget.form)}>Decline</button>}</div>
   </form>
 }
 
@@ -142,7 +148,8 @@ function ProposalCard({ proposal, refresh }: { proposal: Proposal; refresh: () =
       <Diff text={proposal.evidence.prompt_diff} /><FlagsmithLink href={proposal.evidence.flagsmith_url} />
     </details>
     {proposal.status === 'awaiting_approval' && holdout.verified &&
-      <ReviewForm path={`/proposals/${proposal.id}/approve`} label={`Approve ${proposal.genome_id} release`} refresh={refresh} />}
+      <ReviewForm path={`/proposals/${proposal.id}/approve`} declinePath={`/proposals/${proposal.id}/decline`}
+        label={`Approve ${proposal.genome_id} release`} refresh={refresh} />}
   </article>
 }
 

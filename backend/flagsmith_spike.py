@@ -70,7 +70,15 @@ def run(adapter, count):
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         result = adapter.experiment_api(path + "results/")["results"]
-        if result and (result.get("payload") or {}).get("metrics"):
+        metrics = ((result or {}).get("payload") or {}).get("metrics", [])
+        if metrics:
+            metric_result = metrics[0]
+            observed = metric_result.get("variants", {})
+            chance = metric_result.get("inference", {}).get("challenger", {}).get("chance_to_win")
+            if (chance is None or any(observed.get(key, {}).get("n") != exposures[key]
+                                      or observed.get(key, {}).get("sum") != passed[key]
+                                      for key in ("control", "challenger"))):
+                raise FlagsmithError("Simulation results are incomplete. Read or refresh the result after ingestion.")
             print(json.dumps({"source": "Simulation", "results": result}, indent=2))
             return
         time.sleep(3)
