@@ -10,7 +10,9 @@ from backend.app.arena import ArenaError, analyze, create_arena, get_arena, run_
 from backend.app.governance import Unauthorized, apply_release, approve, authorize, holdout, rollback
 from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
 from backend.models import Workspace, database
+from backend.mutation import mutate
 from backend.policy import SelectionPolicy
+from backend.providers import InferenceError
 
 
 def main():
@@ -27,6 +29,10 @@ def main():
     for command in ("analyze", "show", "abandon"):
         actions.add_parser(command).add_argument("arena_id")
     actions.add_parser("holdout").add_argument("arena_id")
+    mutation = actions.add_parser("mutate", help="Generate a child prompt from failed arena trials")
+    mutation.add_argument("parent_id")
+    mutation.add_argument("arena_id")
+    mutation.add_argument("--sample-size", type=int, default=6)
     actions.add_parser("apply").add_argument("release_id")
     for command, key in (("approve", "proposal_id"), ("rollback", "genome_id")):
         action = actions.add_parser(command)
@@ -50,6 +56,9 @@ def main():
         elif args.command == "holdout":
             proposal = holdout(db, args.arena_id)
             result = {"id": proposal.id, "status": proposal.status, **proposal.evidence["holdout"]}
+        elif args.command == "mutate":
+            genome = mutate(db, args.parent_id, args.arena_id, args.sample_size)
+            result = {"id": genome.id, "parent": genome.parent_id, "rationale": genome.rationale, "clusters": genome.clusters}
         elif args.command in {"approve", "rollback", "apply"}:
             token = os.getenv("DARWIN_APPROVAL_TOKEN", "")
             if args.command == "approve":
@@ -82,7 +91,7 @@ def main():
             finally:
                 adapter.close()
         print(json.dumps(result, indent=2))
-    except (ArenaError, FlagsmithError, Unauthorized, ValueError) as error:
+    except (ArenaError, FlagsmithError, InferenceError, Unauthorized, ValueError) as error:
         parser.exit(1, f"{error}\n")
 
 
