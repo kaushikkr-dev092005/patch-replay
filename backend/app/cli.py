@@ -27,6 +27,9 @@ def main():
     run.add_argument("--min-win", type=float, default=0.95)
     run.add_argument("--token-budget", type=int, default=700)
     run.add_argument("--compare-models", action="store_true", help="Allow pinned model versions to differ while holding other settings fixed")
+    resume = actions.add_parser("resume", help="Resume the fixed plan after its runner has stopped")
+    resume.add_argument("arena_id")
+    resume.add_argument("--workers", type=int, choices=range(1, 9), default=3)
     for command in ("analyze", "show", "abandon"):
         actions.add_parser(command).add_argument("arena_id")
     actions.add_parser("holdout").add_argument("arena_id")
@@ -49,6 +52,8 @@ def main():
                                     SelectionPolicy(args.min_win, args.token_budget), compare_models=args.compare_models)
             print(f"Planned {arena_id}", flush=True)
             result = run_arena(db, arena_id, args.workers)
+        elif args.command == "resume":
+            result = run_arena(db, args.arena_id, args.workers, resume=True)
         elif args.command == "show":
             with db() as session:
                 arena = get_arena(session, args.arena_id)

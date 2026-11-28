@@ -1,7 +1,9 @@
 import os
+import sqlite3
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import closing
 from dataclasses import asdict
 from uuid import uuid4
 
@@ -114,37 +116,66 @@ def score(provider, genome, task):
             "detail": result.detail, "output": generated.output[:30_000]}
 
 
-def run_arena(db, arena_id, workers=3):
+def run_arena(db, arena_id, workers=3, *, resume=False):
+    with db() as session:
+        path = session.get_bind().url.database
+    if path is None or path == ":memory:":
+        return _run_arena(db, arena_id, workers, resume)
+    # SQLite releases this separate process lock automatically when a runner exits.
+    with closing(sqlite3.connect(f"{path}.arena-runner.sqlite3", timeout=0)) as lock:
+        try:
+            lock.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+                raise ArenaError("An arena runner already owns this workspace.") from error
+            raise
+        return _run_arena(db, arena_id, workers, resume)
+
+
+def _run_arena(db, arena_id, workers, resume):
     adapter = FlagsmithAdapter()
     provider = None
+    claimed = False
     try:
         with db.begin() as session:
+            write_lock(session)
             arena = get_arena(session, arena_id)
-            if arena.status != "planned":
+            if resume:
+                if arena.status not in {"starting", "running", "interrupted"} or arena.experiment_id is None:
+                    raise ArenaError("Resume requires an interrupted arena with a recorded Flagsmith experiment.")
+            elif arena.status != "planned":
                 raise ArenaError("Only a planned arena can start.")
             flag = session.get(Workspace, 1).flag
             genomes = {key: session.get(Genome, key) for key in [arena.champion_id, *arena.challengers]}
             trials = session.scalars(query(Trial).where(Trial.arena_id == arena.id).order_by(Trial.ordinal)).all()
             transition(session, arena, "starting")
+            if resume:
+                retained = sum(trial.completed_at is not None for trial in trials)
+                audit(session, "arena_resumed", arena_id=arena_id, retained=retained, pending=len(trials) - retained)
+        claimed = True
 
-        feature, metric, audience = adapter.ensure_arena(flag, arena.champion_id, arena.challengers)
-        options = {item["value"]: item["id"] for item in feature["variants"]}
-        allocations = {variant: 100 / len(genomes) if genome in arena.challengers else 0
-                       for genome, variant in options.items()}
-        experiment = adapter.create_experiment(f"DARWIN | {arena.id}",
-                                               "The challenger genome changes hidden-test pass probability.",
-                                               feature["id"], metric, arena.champion_id, allocations, audience)
-        experiment_id = experiment["id"]
-        with db.begin() as session:
-            row = get_arena(session, arena_id)
-            row.experiment_id = experiment_id
-            row.experiment_url = adapter.experiment_url(experiment_id)
-            row.metric_id = metric
-            row.variant_ids = {key: options[key] for key in arena.challengers}
-            audit(session, "flagsmith_experiment_created", arena_id=arena_id, experiment_id=experiment_id)
-        started = adapter.experiment_api(f"experiments/{experiment_id}/start/", method="POST")
+        if resume:
+            experiment_id = arena.experiment_id
+            started = adapter.experiment_api(f"experiments/{experiment_id}/")
+        else:
+            feature, metric, audience = adapter.ensure_arena(flag, arena.champion_id, arena.challengers)
+            options = {item["value"]: item["id"] for item in feature["variants"]}
+            allocations = {variant: 100 / len(genomes) if genome in arena.challengers else 0
+                           for genome, variant in options.items()}
+            experiment = adapter.create_experiment(f"DARWIN | {arena.id}",
+                                                   "The challenger genome changes hidden-test pass probability.",
+                                                   feature["id"], metric, arena.champion_id, allocations, audience)
+            experiment_id = experiment["id"]
+            with db.begin() as session:
+                row = get_arena(session, arena_id)
+                row.experiment_id = experiment_id
+                row.experiment_url = adapter.experiment_url(experiment_id)
+                row.metric_id = metric
+                row.variant_ids = {key: options[key] for key in arena.challengers}
+                audit(session, "flagsmith_experiment_created", arena_id=arena_id, experiment_id=experiment_id)
+            started = adapter.experiment_api(f"experiments/{experiment_id}/start/", method="POST")
         if started["status"] != "running":
-            raise ArenaError("Flagsmith did not start the experiment.")
+            raise ArenaError("The recorded Flagsmith experiment must be running.")
         default = adapter.serving_flag(flag, f"serve-{uuid4()}")
         if default.value != arena.champion_id or (default.experiment and default.experiment.in_experiment):
             raise ArenaError("The Flagsmith experiment leaked outside its intended trial audience.")
@@ -168,7 +199,6 @@ def run_arena(db, arena_id, workers=3):
             if error is not None:
                 return trial.id, {"passed": False, "category": "assignment", "detail": error}
             outcome = score(provider, genomes[value], tasks[trial.task_id])
-            adapter.track_trial(trial.id, outcome["passed"])
             return trial.id, {**outcome, "genome_id": value, "variant_key": variant}
 
         def run_trial(trial):
@@ -182,6 +212,8 @@ def run_arena(db, arena_id, workers=3):
                     for attribute, value in outcome.items():
                         setattr(record, attribute, value)
                     record.completed_at = utcnow()
+                if record.genome_id:
+                    adapter.track_trial(record.id, record.passed)
                 count += 1
                 if count % 15 == 0 or count == len(trials):
                     print(f"{arena_id} | {count}/{len(trials)} trials completed", flush=True)
@@ -189,14 +221,22 @@ def run_arena(db, arena_id, workers=3):
 
         models = {key: genome.settings["model"] for key, genome in genomes.items()}
         with ThreadPoolExecutor(max_workers=workers) as executor:
-            if len(set(models.values())) == 1:
+            if not resume and len(set(models.values())) == 1:
                 complete_trials([executor.submit(run_trial, trial) for trial in trials], 0)
             else:
                 # Preserve Flagsmith assignment and keep one model warm through each inference batch.
                 batches = defaultdict(list)
-                for assigned in executor.map(assign_trial, trials):
-                    batches[models.get(assigned[1])].append(assigned)
                 count = 0
+                for assigned in executor.map(assign_trial, trials):
+                    trial, genome, variant, error = assigned
+                    if trial.completed_at is None:
+                        batches[models.get(genome)].append(assigned)
+                        continue
+                    if error is not None or (genome, variant) != (trial.genome_id, trial.variant_key):
+                        raise ArenaError(f"Assignment drift for completed trial {trial.id}.")
+                    # Occurrence measurements deduplicate by identity. Replay committed outcomes after a crash.
+                    adapter.track_trial(trial.id, trial.passed)
+                    count += 1
                 for batch in batches.values():
                     count = complete_trials([executor.submit(evaluate_trial, assigned) for assigned in batch], count)
         adapter.sdk.flush_events()
@@ -204,10 +244,11 @@ def run_arena(db, arena_id, workers=3):
             transition(session, get_arena(session, arena_id), "awaiting_results")
         return analyze(db, arena_id, adapter)
     except Exception as error:
-        with db.begin() as session:
-            current = get_arena(session, arena_id)
-            if current.status in {"starting", "running"}:
-                transition(session, current, "interrupted", str(error)[:600])
+        if claimed:
+            with db.begin() as session:
+                current = get_arena(session, arena_id)
+                if current.status in {"starting", "running"}:
+                    transition(session, current, "interrupted", str(error)[:600])
         raise
     finally:
         if provider:

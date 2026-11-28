@@ -12,6 +12,8 @@ Docker executes each generated function against an original parameterized pytest
 
 Darwin reconciles Flagsmith per-arm exposure and conversion counts with SQLite. The `chance_to_win` value comes from Flagsmith, while Darwin calculates pass rates, Wilson intervals and mean completion tokens from its trial log. Assignment imbalance, missing usage and infrastructure failures can prevent selection. Token usage above budget or a sandbox guardrail breach can reject a candidate. Recorded pass rate ranks eligible candidates, with mean completion tokens breaking ties.
 
+Trials commit locally before their outcome event is queued. If a runner exits during a still-running Flagsmith experiment, `python -m backend.app.cli resume <arena-id>` verifies the original assignments, replays recorded outcome events by identity, and executes only outstanding trials. A per-workspace SQLite process lock prevents overlapping runners. Selection still requires the complete plan and reconciled warehouse counts.
+
 ## Verification and rollout
 
 The holdout evaluates the winner and the arena champion on the same separate tasks without Flagsmith experiment events. The winner must match or exceed the champion's pass count, satisfy the token budget, record usage for every task and incur zero guardrail breaches. The proposal stores both arms' evidence and a prompt diff. The release service requires the approval record and verified holdout before it calls Flagsmith.
