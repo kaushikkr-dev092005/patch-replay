@@ -97,3 +97,11 @@ The post-run audit resolved all six recorded mutation input identities to failed
 The constrained-round code showed a missing loop increment. Based on that arena failure, G06 adds a prompt constraint to use finite `for` loops and keep loop inputs stable. Its arena-only pilot passed 37/60 tasks at 94.0 mean completion tokens. The 60-task pilot and eight additional checks of the failing arena task had zero sandbox breaches. The G06 prompt used no holdout examples or outcomes.
 
 The verification round uses the separate `darwin_budget_strategy` flag and `darwin-budget-proof.sqlite3` workspace. This preserves G05's verified proposal on `darwin_strategy`. The predeclared sample is 600 identities, balanced at 200 per difficulty, with task seed `2026112705`. It compares G06 with the pinned G01 control at the original 95% win threshold and 64-token completion budget. It must finish all planned trials and clear the unchanged non-budget gates before a rejection can count as budget-only.
+
+On November 28 the workstation resumed after the previous runner stopped with 263 trial outcomes committed. The same experiment and 600 preallocated identities were retained. Darwin checked assignments, replayed outcome events from committed rows, and resumed the outstanding 337 trials. No selection result had been evaluated before the interruption.
+
+Flagsmith experiment `10` and arena `arena-590d2281e3` finished the full plan. The stored control outcomes included 126 connection errors, seven read errors, and one real sandbox timeout from before the interruption. All 301 G06 trials had measured tokens and zero sandbox breaches. The integrity check made this run inconclusive. Darwin closed the isolated flag on control and retained all the trial records.
+
+### Infrastructure replacement plan · November 28
+
+Repeat the same G01/G06 comparison with 600 fresh identities on the same isolated flag. Keep the plan's task seed `2026112705`, 200 planned trials per difficulty, 95% win threshold, 64-token budget, sandbox limits and pinned inference settings. Both model tags and the local services will be checked before start. The standard release flag and pending holdout proposal stay in their separate workspace. No outcome from experiment `10` will enter the replacement decision.
