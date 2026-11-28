@@ -31,7 +31,7 @@ const cards: Card[] = [
   { tone: 'white', title: 'Token budget', icon: <Wallet />, content: <><div className="arc-budget"><ArrowDownRight /> Budget enforced</div><div className="arc-rule" /><div className="arc-rule arc-rule-short" /></> },
   { tone: 'art', title: 'Genome lineage', icon: <GitFork />, content: <><LineageArt className="arc-tree" /><p>Every change<br />has a history.</p></> },
   { tone: 'white', title: 'Win probability', icon: <Activity />, content: <><div className="arc-meter"><span /></div><div className="arc-meter-note"><span>Control</span><span>Candidate</span></div><div className="arc-rule" /></> },
-  { tone: 'dark', title: 'Darwin', icon: <Fingerprint />, content: <><strong>Evidence before release.</strong><div className="arc-dark-mark"><Network /></div></> },
+  { tone: 'dark', title: 'PatchReplay', icon: <Fingerprint />, content: <><strong>Evidence before release.</strong><div className="arc-dark-mark"><Network /></div></> },
   { tone: 'white', title: 'Arena pass rate', icon: <Activity />, content: <><Trend /><div className="arc-chart-label"><i />Candidate <i />Control</div></> },
   { tone: 'glass', title: 'New experiment', icon: <CirclePlus />, content: <><div className="arc-plus"><CirclePlus /></div><p>Test a strategy</p></> },
   { tone: 'white', title: 'Holdout verified', icon: <ShieldCheck />, content: <><div className="arc-check"><Check /></div><p>Ready for<br />human review.</p></> },
@@ -52,7 +52,7 @@ export function CardArc() {
     targetY.set(((event.clientY - bounds.top) / bounds.height * 2 - 1) * limit)
   }
 
-  return <div className="landing-arc" role="group" aria-label="Illustrative Darwin interfaces" tabIndex={0} onPointerMove={parallax}
+  return <div className="landing-arc" role="group" aria-label="Illustrative PatchReplay interfaces" tabIndex={0} onPointerMove={parallax}
     onPointerLeave={() => { targetX.set(0); targetY.set(0) }}>
     <m.div className="landing-arc-rig" style={reduceMotion ? undefined : { x, y }}>
       {cards.map((card, index) => {

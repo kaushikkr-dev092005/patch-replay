@@ -16,13 +16,13 @@ function Root() {
 
   useLayoutEffect(() => {
     document.documentElement.dataset.view = view
-    document.title = view === 'patchreplay' ? 'Darwin · PatchReplay' : view === 'console' ? 'Darwin · Strategy Lab' : 'Darwin · Replay real bugs before rollout'
+    document.title = view === 'patchreplay' ? 'PatchReplay · Upgrade review' : view === 'console' ? 'PatchReplay · Strategy Lab' : 'PatchReplay · Replay real bugs before rollout'
     if (view !== 'landing' || !location.hash || location.hash === '#home') window.scrollTo(0, 0)
     else document.getElementById(location.hash.slice(1))?.scrollIntoView()
   }, [view])
 
   return view !== 'landing'
-    ? <Suspense fallback={<div className="console-loading" role="status">Opening Darwin…</div>}>{view === 'patchreplay' ? <PatchReplay /> : <Console />}</Suspense>
+    ? <Suspense fallback={<div className="console-loading" role="status">Opening PatchReplay…</div>}>{view === 'patchreplay' ? <PatchReplay /> : <Console />}</Suspense>
     : <LandingPage />
 }
 

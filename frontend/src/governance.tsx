@@ -56,7 +56,7 @@ export function LineagePage({ data }: { data: State }) {
       const row = byDepth[depth] ??= []
       row.push(genome.id)
       if (genome.parent_id) edges.push({ id: `${genome.parent_id}-${genome.id}`, source: genome.parent_id, target: genome.id,
-        style: { stroke: '#798a7e', strokeWidth: 1.5 }, type: 'smoothstep' })
+        style: { stroke: '#a9a8a2', strokeWidth: 1.5 }, type: 'smoothstep' })
     }
     const nodes: GenomeNode[] = data.genomes.map(genome => {
       const depth = depths[genome.id]
@@ -77,10 +77,10 @@ export function LineagePage({ data }: { data: State }) {
       <Panel title="Lineage tree" subtitle="Open a genome to inspect its evidence"
         action={<label className="label compact-select"><span className="sr-only">Inspect genome</span><select value={selected} onChange={e => setSelected(e.target.value)}>
           {data.genomes.map(genome => <option value={genome.id} key={genome.id}>{genome.id}</option>)}</select></label>}>
-        {nodes.length ? <div className="lineage-canvas"><ReactFlow colorMode="dark" nodes={nodes} edges={edges} nodeTypes={nodeTypes}
+        {nodes.length ? <div className="lineage-canvas"><ReactFlow colorMode="light" nodes={nodes} edges={edges} nodeTypes={nodeTypes}
           fitView fitViewOptions={{ padding: 0.3, maxZoom: 1.05 }} nodesDraggable={false} nodesConnectable={false}
           onNodeClick={(_, node) => setSelected(node.id)} onSelectionChange={({ nodes }) => { if (nodes[0]) setSelected(nodes[0].id) }}>
-          <Background gap={21} color="#516355" variant={BackgroundVariant.Dots} />
+          <Background gap={21} color="#c9c7c1" variant={BackgroundVariant.Dots} />
         </ReactFlow></div> : <Empty title="No genomes" detail="Genomes appear when the workspace initializes." />}
       </Panel>
       <Panel title="Genome inspector" subtitle={selected}>

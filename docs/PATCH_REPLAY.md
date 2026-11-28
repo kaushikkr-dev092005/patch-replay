@@ -1,4 +1,4 @@
-# Darwin PatchReplay
+# PatchReplay
 
 PatchReplay compares a serving coding-agent strategy with a proposed upgrade on repository bugs. Start with Click's help-rendering regression. The `--help` path compared a default object to an empty string, and the object's equality method raised for string operands. The merged regression covers that case and the real empty-string case. [Click issue #3298](https://github.com/pallets/click/issues/3298) · [Merged PR #3299](https://github.com/pallets/click/pull/3299)
 

@@ -8,9 +8,8 @@ import { SkyBackground } from './SkyBackground'
 import './tokens.css'
 import './landing.css'
 
-const github = import.meta.env.VITE_GITHUB_URL || 'https://github.com/search?q=darwin+flagsmith&type=repositories'
-const githubLabel = import.meta.env.VITE_GITHUB_URL ? undefined : 'Search GitHub for Darwin Flagsmith repositories'
-const demo = import.meta.env.VITE_DEMO_URL || '/darwin-demo.webm'
+const github = import.meta.env.VITE_GITHUB_URL || 'https://github.com/kaushikkr-dev092005/patch-replay'
+const demo = import.meta.env.VITE_DEMO_URL || '/patchreplay-demo.webm'
 const hackathon = 'https://www.wemakedevs.org/hackathons/flagsmith'
 const technologies = ['Flagsmith', 'FastAPI', 'React', 'Ollama', 'Docker', 'SQLite', 'pytest']
 
@@ -21,11 +20,11 @@ function HeadlineLine({ words, light }: { words: string[]; light?: boolean }) {
 }
 
 function Brand() {
-  return <a className="landing-brand" href="#home"><Dna aria-hidden="true" />Darwin</a>
+  return <a className="landing-brand" href="#home"><Dna aria-hidden="true" />PatchReplay</a>
 }
 
 function GithubLink({ pill = false }: { pill?: boolean }) {
-  return <a className={pill ? 'landing-button landing-primary' : 'landing-text-link'} href={github} title={githubLabel} target="_blank" rel="noreferrer">
+  return <a className={pill ? 'landing-button landing-primary' : 'landing-text-link'} href={github} target="_blank" rel="noreferrer">
     {pill ? 'View on GitHub' : 'GitHub'} <ArrowUpRight aria-hidden="true" />
   </a>
 }
@@ -39,7 +38,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function ExtraLinks({ onNavigate }: { onNavigate: () => void }) {
-  return <><a href="#about" onClick={onNavigate}>About Darwin</a><a href="#releases" onClick={onNavigate}>Releases</a><a href="#simulator" onClick={onNavigate}>Policy simulator</a></>
+  return <><a href="#about" onClick={onNavigate}>About PatchReplay</a><a href="#releases" onClick={onNavigate}>Releases</a><a href="#simulator" onClick={onNavigate}>Policy simulator</a></>
 }
 
 function Navbar() {
@@ -134,7 +133,7 @@ function Reveal({ children, className }: { children: ReactNode; className?: stri
 function AboutStatement() {
   return <section className="landing-about landing-width" id="about" aria-labelledby="landing-about-title">
     <Reveal>
-      <span className="landing-kicker landing-dot">About Darwin</span>
+      <span className="landing-kicker landing-dot">About PatchReplay</span>
       <h2 id="landing-about-title">An experimentation platform<br className="about-break" /> dedicated to building{' '}
         <span className="about-phrase"><span className="about-icon about-blue"><Activity aria-hidden="true" /></span> provable agents</span>
         <br className="about-break" />{' '}<span className="about-muted">and{' '}<span className="about-phrase"><span className="about-icon about-lime"><ShieldCheck aria-hidden="true" /></span> safer releases</span></span>
@@ -164,7 +163,7 @@ function Metric({ value, suffix = '' }: { value: number | null; suffix?: string 
 }
 
 function BentoStats() {
-  return <section className="landing-width landing-bento" aria-label="Darwin experiment and release figures">
+  return <section className="landing-width landing-bento" aria-label="PatchReplay experiment and release figures">
     <Reveal className="bento-layout">
       <article className="bento-card bento-trials">
         <SkyBackground />
@@ -237,13 +236,13 @@ export function LandingPage() {
     <main><Hero onDemo={openDemo} /><Marquee /><AboutStatement /><BentoStats /><HowItWorks /><CtaPanel /></main>
     <Footer onDemo={openDemo} />
     <dialog className="landing-demo" ref={dialog} onClose={() => setShowDemo(false)} aria-labelledby="landing-demo-title">
-      <div className="landing-demo-header"><h2 id="landing-demo-title">Darwin PatchReplay walkthrough</h2><button type="button" aria-label="Close demo" onClick={() => dialog.current?.close()}><X aria-hidden="true" /></button></div>
+      <div className="landing-demo-header"><h2 id="landing-demo-title">PatchReplay walkthrough</h2><button type="button" aria-label="Close demo" onClick={() => dialog.current?.close()}><X aria-hidden="true" /></button></div>
       {showDemo && <video controls playsInline preload="metadata" src={demo} aria-label="Recorded PatchReplay walkthrough" />}
       <details className="landing-transcript"><summary>Read the walkthrough</summary>
         <ol>
           <li>The upstream Click regression fails on the pre-fix revision and passes on the merged revision.</li>
           <li>The current agent and challenger generate distinct patches for the same checkout. Both pass the protected checks.</li>
-          <li>Darwin reruns the saved patch with no additional inference.</li>
+          <li>PatchReplay reruns the saved patch with no additional inference.</li>
           <li>Flagsmith reconciles the randomized attempts. The sealed check and confidence threshold keep the current strategy in place.</li>
         </ol>
       </details>

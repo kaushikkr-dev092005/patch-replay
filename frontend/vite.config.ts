@@ -6,7 +6,7 @@ const proxy = { '/api': 'http://127.0.0.1:8000' }
 
 export default defineConfig(({ mode }) => {
   const { VITE_SITE_URL } = loadEnv(mode, '.', 'VITE_')
-  const socialImage = VITE_SITE_URL ? new URL('/darwin-og.png', VITE_SITE_URL).href : null
+  const socialImage = VITE_SITE_URL ? new URL('/patchreplay-og.png', VITE_SITE_URL).href : null
 
   return {
     plugins: [react(), tailwind(), {

@@ -1,16 +1,16 @@
-# DARWIN
+# PatchReplay
 
 **Experimentation and release engineering for evolving AI agents.**
 
-**PatchReplay** asks what changes if a maintainer upgrades a coding agent today. Darwin replays merged repository bugs against the same pre-fix source, shows the exact fixes gained and lost, and links the release decision to a real Flagsmith experiment. Open [PatchReplay](http://127.0.0.1:5173/#patchreplay) after setup. [PatchReplay walkthrough and reproduction](docs/PATCH_REPLAY.md)
+PatchReplay shows what changes when a maintainer upgrades a coding agent. It replays merged repository bugs against the same pre-fix source, shows the fixes gained and lost, and links the release decision to a real Flagsmith experiment. [Walkthrough, measured results and replay bundles](docs/PATCH_REPLAY.md)
 
 ## Run PatchReplay
 
-Build its protected test image with `docker build -t darwin-patchreplay:click backend/patchreplay/runner`. Start the API and frontend with the steps below. In PatchReplay, choose **Start a frozen comparison** to run the paired bug report, sealed checks, and randomized Flagsmith experiment. Set `DARWIN_PATCH_MODEL` to an installed Ollama model to override the default Darwin model for both arms. Replay exported archives with `python -m backend.patchreplay.cli rerun-bundle <file.zip>`.
+Follow the local setup below, then open [PatchReplay](http://127.0.0.1:5173/#patchreplay). Choose **Start a frozen comparison** to run the paired bug report, sealed checks, and randomized Flagsmith experiment. Set `DARWIN_PATCH_MODEL` to an installed Ollama model to override the shared default model. Replay either archived patch with `python -m backend.patchreplay.cli rerun-bundle <file.zip>`.
 
 ## Strategy Lab
 
-Prompts change the behavior of deployed agents. DARWIN lets teams measure those changes on a fixed coding benchmark, enforce a budget and verify the winner before a human authorizes rollout. Each strategy becomes a genome with a parent and a versioned prompt. Releases can be reversed through the same flag without redeploying.
+Prompts change the behavior of deployed agents. Strategy Lab measures those changes on a fixed coding benchmark, enforces a budget, and verifies the winner before a human authorizes rollout. Each strategy becomes a genome with a parent and a versioned prompt. Releases can be reversed through the same flag without redeploying.
 
 ```mermaid
 flowchart LR
@@ -36,6 +36,7 @@ Prerequisites are Docker with Compose, Python 3.12, Node 22, [Flagsmith CLI v2](
 ```sh
 docker compose up -d --wait flagsmith processor
 docker compose build sandbox
+docker build -t darwin-patchreplay:click backend/patchreplay/runner
 ollama pull qwen2.5-coder:1.5b
 python -m pip install -r requirements.txt
 python -m backend.local_flagsmith
@@ -45,7 +46,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open the landing page at `http://127.0.0.1:5173`, select **Get started**, and choose **New arena** in the console. The console also opens directly at `http://127.0.0.1:5173/#arena`. To run the same flow without the console, use `python -m backend.app.cli arena --trials 210`. The local Flagsmith dashboard is on port 8100. The bootstrap creates `.env` with local credentials and the reviewer token. For an existing Flagsmith Cloud project, copy `.env.example`, set `FLAGSMITH_API_URL=https://api.flagsmith.com` and `FLAGSMITH_DASHBOARD_URL=https://app.flagsmith.com`, remove `FLAGSMITH_EVENTS_URL` to use the SDK default, and fill in the project, environment, organization API key and reviewer token. Connect the environment's warehouse before starting a round. [Flagsmith warehouse setup](https://docs.flagsmith.com/experimentation/connect-a-warehouse)
+Select **Open PatchReplay** from the landing page. To use Strategy Lab, follow its link in the workspace or open [Arena](http://127.0.0.1:5173/#arena). Its CLI equivalent is `python -m backend.app.cli arena --trials 210`. The local Flagsmith dashboard is on port 8100. The bootstrap creates `.env` with local credentials and the reviewer token. For an existing Flagsmith Cloud project, copy `.env.example`, set `FLAGSMITH_API_URL=https://api.flagsmith.com` and `FLAGSMITH_DASHBOARD_URL=https://app.flagsmith.com`, remove `FLAGSMITH_EVENTS_URL` to use the SDK default, and fill in the project, environment, organization API key and reviewer token. Connect the environment's warehouse before starting a round. [Flagsmith warehouse setup](https://docs.flagsmith.com/experimentation/connect-a-warehouse)
 
 Ollama is the default. To use another model server, set `DARWIN_PROVIDER=openai`, `DARWIN_MODEL`, `OPENAI_BASE_URL`, and optional `OPENAI_API_KEY` before initializing the database. Each genome stores its model settings when created. The compatible endpoint needs to accept the configured temperature, seed and output limit and report `usage.completion_tokens`.
 
@@ -63,7 +64,7 @@ After an arena closes, run `python -m backend.app.cli mutate <parent-id> <arena-
 
 ## Measured results
 
-`npm --prefix frontend run metrics:generate` refreshes the landing page figures from the [experiment log](docs/EXPERIMENT_LOG.md#landing-page-figures). The production build also runs it. To set the hosted landing page links, use `VITE_GITHUB_URL`, `VITE_SITE_URL`, and optionally `VITE_DEMO_URL` in `frontend/.env.local`. With no configuration, the GitHub link opens a repository search and the demo uses the bundled console recording.
+`npm --prefix frontend run metrics:generate` refreshes the landing page figures from the [experiment log](docs/EXPERIMENT_LOG.md#landing-page-figures). The production build also runs it. To override the repository, social preview or demo URLs, set `VITE_GITHUB_URL`, `VITE_SITE_URL`, or `VITE_DEMO_URL` in `frontend/.env.local`.
 
 | Date | Arena | Genome | Model | N | Passed | Completion tokens/task |
 | --- | --- | --- | --- | ---: | ---: | ---: |

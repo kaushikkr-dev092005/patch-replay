@@ -34,7 +34,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="DARWIN", lifespan=lifespan)
+app = FastAPI(title="PatchReplay", lifespan=lifespan)
 app.include_router(patchreplay_router)
 Token = Annotated[str, Header(alias="X-Darwin-Approval")]
 

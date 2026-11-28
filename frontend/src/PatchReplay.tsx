@@ -183,8 +183,8 @@ export default function PatchReplay() {
   }
   return <div className="pr-shell">
     <a className="pr-skip" href="#patch-content" onClick={event => { event.preventDefault(); document.getElementById('patch-content')?.focus() }}>Skip to content</a>
-    <header className="pr-top"><a className="pr-brand" href="#home"><span><Dna size={21} /></span> Darwin</a>
-      <nav aria-label="Darwin workflows"><a aria-current="page" href="#patchreplay"><GitCompareArrows size={16} /> PatchReplay</a><a href="#arena"><FlaskConical size={16} /> Strategy lab</a></nav>
+    <header className="pr-top"><a className="pr-brand" href="#home"><span><Dna size={21} /></span> PatchReplay</a>
+      <nav aria-label="Workflows"><a aria-current="page" href="#patchreplay"><GitCompareArrows size={16} /> Upgrade review</a><a href="#arena"><FlaskConical size={16} /> Strategy lab</a></nav>
       <span className="pr-pill"><i />{error ? 'Disconnected' : campaign?.experiment?.reconciled ? 'Recorded Flagsmith' : campaign?.experiment ? 'Live Flagsmith' : data ? 'Local workspace' : 'Connecting'}</span></header>
     <main className="pr-main" id="patch-content" tabIndex={-1}>
       <div className="pr-intro"><div><p className="pr-eyebrow"><GitCompareArrows size={15} /> Coding-agent upgrade review</p><h1>PatchReplay</h1><p>Which bugs will the upgrade fix, which fixes will you lose, and should you roll it out?</p></div>
