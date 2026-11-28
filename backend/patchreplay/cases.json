@@ -1,0 +1,47 @@
+[
+  {
+    "id": "click-3299", "split": "public", "pr": 3299,
+    "title": "An option default crashes help rendering",
+    "problem": "An option with show_default enabled can crash while rendering help if its default is an object that cannot be compared to strings. Preserve the special rendering for an actual empty string and show other default values normally.",
+    "base": "04ef3a6f473deb2499721a8d11f92a7d2c0912f2", "fix": "1458800409ed12076f18451889b0857db36aa522",
+    "targets": {"src/click/core.py": "Option.get_help_extra"},
+    "hidden": ["tests/test_options.py", "test_show_default_with_empty_string"],
+    "existing": ["tests/test_options.py", "test_show_default and not test_show_default_with_empty_string"]
+  },
+  {
+    "id": "click-3865", "split": "public", "pr": 3865,
+    "title": "Short help mistakes abbreviations for sentence endings",
+    "problem": "Short help can cut text at an abbreviation such as 'vs.' even when the full sentence fits. Use the first paragraph, recognize a period before a following uppercase word or digit as a sentence break, and never split a long or hyphenated word when abbreviating to the help width.",
+    "base": "d036881798e34289a49b18a5c550c7cf687e5a7a", "fix": "70689853e39c30e36eb0d83d586cc914a74db9d3",
+    "targets": {"src/click/utils.py": "_make_default_short_help"},
+    "hidden": ["tests/test_utils/test_make_default_short_help.py", "test_make_default_short_help"],
+    "existing": ["tests/test_utils/test_make_default_short_help.py", "test_make_default_short_help and not sentence"]
+  },
+  {
+    "id": "click-3884", "split": "sealed", "pr": 3884,
+    "title": "An empty environment setting breaks option help display",
+    "problem": "In help output, treat an empty envvar list or string like no explicit setting. Show the automatic name when a prefix is configured, omit the annotation otherwise, and preserve real names for explicitly configured variables.",
+    "base": "bb695aaecdef95832d167fc1d508921745aa824e", "fix": "8c73ff134480f436faa0d041bd19aaf949aac22c",
+    "targets": {"src/click/core.py": "Option.get_help_extra"},
+    "hidden": ["tests/test_options.py", "test_show_envvar_empty"],
+    "existing": ["tests/test_options.py", "show_envvar and not empty"]
+  },
+  {
+    "id": "click-3642", "split": "sealed", "pr": 3642,
+    "title": "A byte path triggers a warning during dash handling",
+    "problem": "Path(allow_dash=True) accepts bytes and strings but can raise under Python -bb when it checks for the special '-' path. Recognize the dash without comparing incompatible string types and keep regular paths unchanged.",
+    "base": "fe3ad76e5807e7a401ed7520f051071c6ae1fa6e", "fix": "16fc00e2f4a2717a521084f193709a6058afc693",
+    "targets": {"src/click/types.py": "Path.convert"},
+    "hidden": ["tests/test_types.py", "test_path_dash_no_byteswarning"],
+    "existing": ["tests/test_types.py", "test_path_type"]
+  },
+  {
+    "id": "click-3152", "split": "sealed", "pr": 3152,
+    "title": "Optional option values ignore the flag fallback",
+    "problem": "A Click option with is_flag=False and a flag_value should allow the option to appear without an explicit value, using flag_value in that case. Preserve supplied values, omitted options, and the behavior of normal flags.",
+    "base": "7f7bbe4569ea68e8dabee232eade069ef3310aea", "fix": "ebcd548d50662bc8fa4f8b9ec7fe13cb8310bfaa",
+    "targets": {"src/click/core.py": "Option.__init__"},
+    "hidden": ["tests/test_options.py", "test_flag_value_on_option_with_zero_or_one_args"],
+    "existing": ["tests/test_options.py", "test_bool_flag or test_flag_value or test_flag_default"]
+  }
+]

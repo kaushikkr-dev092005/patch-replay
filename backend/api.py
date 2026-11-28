@@ -17,6 +17,8 @@ from backend.app.generation import generate_answer
 from backend.app.governance import Unauthorized, apply_release, approve, authorize, holdout, prompt_diff, reject, rollback
 from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
 from backend.models import Approval, Arena, Audit, Genome, Proposal, Release, Trial, Workspace, audit, database
+from backend.patchreplay.api import router as patchreplay_router
+from backend.patchreplay.replay import ReplayError
 from backend.policy import SelectionPolicy, select as select_candidate, summarize
 from backend.providers import ChatProvider, InferenceError, ModelSettings
 
@@ -33,6 +35,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="DARWIN", lifespan=lifespan)
+app.include_router(patchreplay_router)
 Token = Annotated[str, Header(alias="X-Darwin-Approval")]
 
 
@@ -40,6 +43,7 @@ Token = Annotated[str, Header(alias="X-Darwin-Approval")]
 @app.exception_handler(FlagsmithError)
 @app.exception_handler(Unauthorized)
 @app.exception_handler(InferenceError)
+@app.exception_handler(ReplayError)
 async def handle_error(request, error):
     code = 403 if isinstance(error, Unauthorized) else 502 if isinstance(error, (FlagsmithError, InferenceError)) else 409
     return JSONResponse({"detail": str(error)}, status_code=code)

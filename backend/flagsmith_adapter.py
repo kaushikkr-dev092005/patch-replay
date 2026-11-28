@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import requests
 from flagsmith import EventProcessorConfig, Flagsmith
+from flagsmith.exceptions import FlagsmithFeatureDoesNotExistError
 
 
 class FlagsmithError(RuntimeError):
@@ -142,10 +143,20 @@ class FlagsmithAdapter:
         flags = self.sdk.get_identity_flags(identity) if identity else self.sdk.get_environment_flags()
         return flags.get_flag(flag_name)
 
+    def optional_serving_flag(self, flag_name):
+        try:
+            return self.serving_flag(flag_name)
+        except FlagsmithFeatureDoesNotExistError:
+            return None
+
+    def flush(self):
+        self.sdk.flush_events()
+
     def close(self):
         self.sdk.close()
 
-    def ensure_arena(self, flag_name, champion, challengers):
+    def ensure_arena(self, flag_name, champion, challengers, *, metric_name="DARWIN hidden tests passed",
+                     success_event="darwin_trial_passed"):
         warehouses = self.experiment_api("warehouse-connections/")
         if not any(item["status"] == "connected" for item in collection(warehouses)):
             raise FlagsmithError("Flagsmith requires a connected experiment warehouse.")
@@ -169,11 +180,11 @@ class FlagsmithAdapter:
                          "--key", genome.lower(), "--weight", "0")
         feature = self.cli("feature", "get", flag_name)
         metrics = collection(self.experiment_api("experiment-metrics/"))
-        metric = next((item for item in metrics if item["name"] == "DARWIN hidden tests passed"), None)
+        metric = next((item for item in metrics if item["name"] == metric_name), None)
         if metric is None:
             metric = self.experiment_api("experiment-metrics/", method="POST", body={
-                "name": "DARWIN hidden tests passed", "aggregation": "occurrence", "direction": "up",
-                "definition": {"version": 1, "event": "darwin_trial_passed"},
+                "name": metric_name, "aggregation": "occurrence", "direction": "up",
+                "definition": {"version": 1, "event": success_event},
             })
         return feature, metric["id"], audience["id"]
 
