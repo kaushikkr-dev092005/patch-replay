@@ -1,0 +1,180 @@
+@font-face {
+  font-family: 'Inter Tight';
+  src: url('@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root[data-view='landing'], .darwin-landing {
+  --page: #fff;
+  --ink: #0b0b0b;
+  --ink-muted: #5e6366;
+  --muted: #8c8c8c;
+  --card: #f0f0f0;
+  --line: #dbdfe2;
+  --dark: #11161c;
+  --dark-muted: #c6cfd8;
+  --lime: #ccff47;
+  --lime-hover: #d8ff73;
+  --sky-top: #1b7fe8;
+  --sky-mid: #5baef5;
+  --sky-horizon: #bfe0fb;
+  --sky-icon: #096dc6;
+  --sky-contrast: #073365;
+  --sky-copy: #edf6ff;
+  --sky-light-type: #d9edff;
+  --sky-shade: #093875ab;
+  --sky-shade-mid: #0b4b97bb;
+  --sky-shade-end: #1467ad82;
+  --sky-button: rgba(15, 60, 130, .72);
+  --sky-button-hover: #0d4186;
+  --sky-glass: #e8f6ff24;
+  --sky-glass-line: #f3faff99;
+  --cloud-light: #f8fcff;
+  --cloud-blue: #badbff;
+  --arc-blue: #0b4e9a;
+  --chart-grid: #dce8f2;
+  --chart-fill: #c4e6ff;
+  --chart-blue: #1473ce;
+  --chart-secondary: #79889a;
+  --status-green: #22441d;
+  --status-pale: #dcf6cc;
+  --modal-backdrop: #08132cbd;
+  --page-shadow: 0 20px 50px #00286440;
+  --font-display: 'Inter Tight', Inter, system-ui, sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --font-label: 'JetBrains Mono', ui-monospace, monospace;
+  --font-thin-copy: 400;
+  --font-medium: 500;
+  --font-bold: 650;
+  --font-heavy: 700;
+  --headline-tracking: -.04em;
+  --brand-tracking: -.045em;
+  --label-tracking: .08em;
+  --leading-display: 1.05;
+  --leading-body: 1.55;
+  --size-mini: .5625rem;
+  --size-card-text: .625rem;
+  --size-label: .6875rem;
+  --size-small: .75rem;
+  --size-body-small: .8125rem;
+  --size-body: .9375rem;
+  --size-lead: 1rem;
+  --size-card-title: 1.375rem;
+  --size-brand: 1.5rem;
+  --size-hero: clamp(2.75rem, 5.6vw, 5rem);
+  --size-about: clamp(2rem, 4.6vw, 4rem);
+  --size-stat: clamp(3.5rem, 5.2vw, 4.5rem);
+  --size-stat-compact: clamp(2.125rem, 4vw, 3rem);
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 20px;
+  --gap-6: 24px;
+  --gap-7: 32px;
+  --gap-8: 40px;
+  --gap-9: 48px;
+  --gap-10: 64px;
+  --section-gap: clamp(72px, 9vw, 132px);
+  --radius-hero: 32px;
+  --radius-card: 24px;
+  --radius-inner: 18px;
+  --radius-mini: 12px;
+  --radius-pill: 999px;
+  --wide: 1216px;
+  --measure-copy: 500px;
+  --measure-about: 1100px;
+  --hero-height: 85svh;
+  --hero-min: 685px;
+  --hero-max: 950px;
+  --hero-top: clamp(24px, 5.2vh, 74px);
+  --hero-arc-gap: clamp(14px, 3.6vh, 42px);
+  --hero-pad: clamp(16px, 3vw, 44px);
+  --arc-perspective: 1600px;
+  --arc-x-step: clamp(130px, 13.35vw, 192px);
+  --arc-y-step: 21px;
+  --arc-z-step: -60px;
+  --arc-rotation: -14deg;
+  --arc-scale-step: .06;
+  --arc-parallax: 8;
+  --arc-width: clamp(149px, 13.75vw, 200px);
+  --arc-height: clamp(149px, 21.4vh, 200px);
+  --arc-hull: clamp(208px, 27.5vh, 270px);
+  --arc-meter: 70%;
+  --arc-meter-small: 58%;
+  --arc-blur: 12px;
+  --marquee-gap: clamp(28px, 5.7vw, 86px);
+  --marquee-speed: 29s;
+  --marquee-mask: 7%;
+  --word-time: 460ms;
+  --word-stagger: 64ms;
+  --word-blur: 4px;
+  --word-gap: .2em;
+  --arc-arrival: 620ms;
+  --arc-stagger: 48ms;
+  --arc-float-time: 6.2s;
+  --cloud-speed: 31s;
+  --cloud-front-speed: 24s;
+  --cloud-offset: 2.5%;
+  --transition-quick: 160ms;
+  --reveal-distance: 24px;
+  --press-lift: -2px;
+  --float-lift: -6px;
+  --focus-width: 2px;
+  --focus-gap: 4px;
+  --icon-xs: 13px;
+  --icon-sm: 17px;
+  --icon-md: 23px;
+  --icon-lg: 29px;
+  --target: 44px;
+  --target-small: 36px;
+  --bento-min: 326px;
+  --bento-bottom: 88px;
+  --step-min: 185px;
+  --cta-min: 276px;
+  --demo-width: 850px;
+}
+
+@media (max-width: 1023px) {
+  :root[data-view='landing'], .darwin-landing {
+    --arc-width: clamp(148px, 17.5vw, 180px);
+    --arc-x-step: clamp(106px, 15vw, 150px);
+    --hero-top: clamp(38px, 7vh, 72px);
+    --hero-min: 650px;
+  }
+}
+
+@media (max-width: 639px) {
+  :root[data-view='landing'], .darwin-landing {
+    --hero-min: 650px;
+    --hero-top: clamp(28px, 6vh, 52px);
+    --hero-arc-gap: 24px;
+    --hero-pad: 16px;
+    --radius-hero: 24px;
+    --arc-width: clamp(149px, 45vw, 197px);
+    --arc-height: 154px;
+    --arc-hull: 174px;
+    --gap-4: 12px;
+    --bento-min: 282px;
+    --bento-bottom: 72px;
+    --cta-min: 248px;
+  }
+}

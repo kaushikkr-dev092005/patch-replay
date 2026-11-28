@@ -137,3 +137,16 @@ The reviewer explicitly approved promotion of proposal `proposal-47513915d7`, ru
 | Roll back G05 → G01 | `release-dc99d1a0e5` | 08:15:04.386819 | `/api/runtime/solve` selected G01. Its generated function passed the same two assertions and used 17 completion tokens. |
 
 The promotion approval was stored at 08:14:15.855467 UTC. The release ledger and Flagsmith both confirm G01 serving after rollback. Both runtime requests were smoke tests on ordinary traffic, separate from arena and holdout evidence. The [Releases dashboard](http://127.0.0.1:5173/#releases) shows both applied operations and the recorded review.
+
+## Landing page figures
+
+The landing page counts completed, reconciled live arena trials with no infrastructure integrity issue. Development pilots, the simulation spike, the interrupted experiment `10`, and the paired holdout are excluded from the arena total. A strategy that failed the sandbox or resource policy still contributed a measured comparison.
+
+| Flagsmith experiment | Reconciled arena trials | Evaluated genomes |
+| --- | ---: | --- |
+| 5 | 210 | G01, G02, G03 |
+| 7 | 180 | G01, G04 |
+| 8 | 480 | G01, G05 |
+| 9 | 480 | G01, G05 |
+| 43 | 600 | G01, G06 |
+| 44 | 600 | G01, G07 |

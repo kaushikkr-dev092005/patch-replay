@@ -37,7 +37,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open the console at `http://127.0.0.1:5173` and choose **New arena**. To run the same flow without the console, use `python -m backend.app.cli arena --trials 210`. The local Flagsmith dashboard is on port 8100. The bootstrap creates `.env` with local credentials and the reviewer token. For an existing Flagsmith Cloud project, copy `.env.example`, set `FLAGSMITH_API_URL=https://api.flagsmith.com` and `FLAGSMITH_DASHBOARD_URL=https://app.flagsmith.com`, remove `FLAGSMITH_EVENTS_URL` to use the SDK default, and fill in the project, environment, organization API key and reviewer token. Connect the environment's warehouse before starting a round. [Flagsmith warehouse setup](https://docs.flagsmith.com/experimentation/connect-a-warehouse)
+Open the landing page at `http://127.0.0.1:5173`, select **Get started**, and choose **New arena** in the console. The console also opens directly at `http://127.0.0.1:5173/#arena`. To run the same flow without the console, use `python -m backend.app.cli arena --trials 210`. The local Flagsmith dashboard is on port 8100. The bootstrap creates `.env` with local credentials and the reviewer token. For an existing Flagsmith Cloud project, copy `.env.example`, set `FLAGSMITH_API_URL=https://api.flagsmith.com` and `FLAGSMITH_DASHBOARD_URL=https://app.flagsmith.com`, remove `FLAGSMITH_EVENTS_URL` to use the SDK default, and fill in the project, environment, organization API key and reviewer token. Connect the environment's warehouse before starting a round. [Flagsmith warehouse setup](https://docs.flagsmith.com/experimentation/connect-a-warehouse)
 
 Ollama is the default. To use another model server, set `DARWIN_PROVIDER=openai`, `DARWIN_MODEL`, `OPENAI_BASE_URL`, and optional `OPENAI_API_KEY` before initializing the database. Each genome stores its model settings when created. The compatible endpoint needs to accept the configured temperature, seed and output limit and report `usage.completion_tokens`.
 
@@ -54,6 +54,8 @@ On the local RTX 3050, four Ollama inference slots with Flash Attention increase
 After an arena closes, run `python -m backend.app.cli mutate <parent-id> <arena-id>` to generate a child from failed arena trials. Select the child in **New arena**, or run `python -m backend.app.cli arena <child-id> --trials 180`. The CLI prints the recorded decision and its reasons. Run **Verify holdout** in Selection for a qualifying winner. Review the proposal in Releases and explicitly approve or decline it with your reviewer token, name and notes. Releases also shows previous champions available for rollback.
 
 ## Measured results
+
+`npm --prefix frontend run metrics:generate` refreshes the landing page figures from the [experiment log](docs/EXPERIMENT_LOG.md#landing-page-figures). The production build also runs it. To set the hosted landing page links, use `VITE_GITHUB_URL`, `VITE_SITE_URL`, and optionally `VITE_DEMO_URL` in `frontend/.env.local`. With no configuration, the GitHub link opens a repository search and the demo uses the bundled console recording.
 
 | Date | Arena | Genome | Model | N | Passed | Completion tokens/task |
 | --- | --- | --- | --- | ---: | ---: | ---: |

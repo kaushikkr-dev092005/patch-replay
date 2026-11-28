@@ -80,7 +80,7 @@ export default function App() {
   return <div className="shell">
     <a className="skip" href="#content" onClick={event => { event.preventDefault(); document.getElementById('content')?.focus() }}>Skip to content</a>
     <aside className="rail" aria-label="Workspace navigation">
-      <a href="#arena" className="brand-mark" aria-label="DARWIN home"><Dna size={25} strokeWidth={2.2} /></a>
+      <a href="#home" className="brand-mark" aria-label="Darwin landing page"><Dna size={25} strokeWidth={2.2} /></a>
       <nav aria-label="Console">
         {pages.map(({ id, label, Icon }) => <a key={id} href={`#${id}`} aria-label={label} aria-current={page.id === id ? 'page' : undefined} title={label}>
           <Icon size={21} strokeWidth={1.7} /><span>{label}</span>
