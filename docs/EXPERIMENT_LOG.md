@@ -150,3 +150,9 @@ The landing page counts completed, reconciled live arena trials with no infrastr
 | 9 | 480 | G01, G05 |
 | 43 | 600 | G01, G06 |
 | 44 | 600 | G01, G07 |
+
+## 2026-11-28 · PatchReplay on Click
+
+PatchReplay's first checkout attempt stopped before generation because of a mistyped revision. The first complete comparison `replay-6732556fdc44` used the shared source-window editor for every case. Flagsmith experiment `45` reconciled 58 control exposures and 62 challenger exposures, with zero verified fixes in both arms. The policy closed it on control. A separate paired-only calibration `replay-15a2672850f5` recorded two passing candidate patches after introducing the same localized editor to both arms on public case #3299.
+
+Final comparison `replay-35c10ab852f2` froze the prompts, model, runner, bug set, editor and criteria before generation. All five historical tests failed on their pinned pre-fix revisions and passed on the merged fixes. Both strategies fixed one of two public bugs and zero of three sealed bugs. Flagsmith experiment `46` reconciled 33 of 68 control attempts and 27 of 52 challenger attempts as verified fixes. The 63.85% win probability missed the 95% threshold, and there was no sealed gain. The recorded policy closure kept `patch-current` serving. [PatchReplay walkthrough and bundles](PATCH_REPLAY.md) · [Experiment 46 evidence](replays/experiment-46.json)

@@ -1,0 +1,563 @@
+{
+  "campaign_id": "replay-35c10ab852f2",
+  "created_at_utc": "2026-11-28T12:35:06.472142",
+  "status": "policy_retained",
+  "plan": {
+    "settings": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:3b",
+      "temperature": 0.0,
+      "seed": 417,
+      "max_tokens": 850
+    },
+    "model_digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+    "runner_image": "sha256:98c9bcd2878a1c1abd08809eff761b1abee1c6b429b791a3982564b4e1248288",
+    "runner_hash": "14c1545874f5f395b0e884e5330f331009454cd09e6054273f84d24bd326af74",
+    "catalog_hash": "03073d083d18b712653a15af541eddacac927a194c23d41c362705e8856f857d",
+    "strategies": {
+      "patch-current": "Act as a Python maintainer. Implement a minimal fix for the reported behavior.",
+      "patch-challenger": "Act as a Python maintainer. Trace the public contract through the code. Check which values bypass the current logic and preserve the behavior of valid edge cases before making the smallest fix."
+    },
+    "edit_instructions": "Return only JSON with an edits list. Each edit has path, before, and after strings. Copy before exactly, including indentation and newlines, from one shown source window. Use the smallest unique replacement. Multiple non-overlapping edits are allowed. Keep all public APIs, tests and unrelated behavior intact. Do not add comments describing your reasoning. An empty edits list means you cannot fix the bug.",
+    "edit_schema": {
+      "$defs": {
+        "Edit": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "title": "Path",
+              "type": "string"
+            },
+            "before": {
+              "maxLength": 12000,
+              "minLength": 1,
+              "title": "Before",
+              "type": "string"
+            },
+            "after": {
+              "maxLength": 12000,
+              "title": "After",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "before",
+            "after"
+          ],
+          "title": "Edit",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "edits": {
+          "items": {
+            "$ref": "#/$defs/Edit"
+          },
+          "maxItems": 12,
+          "title": "Edits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "edits"
+      ],
+      "title": "Edits",
+      "type": "object"
+    },
+    "editors": {
+      "click-3299": {
+        "anchor": "            elif default_value == \"\":",
+        "instruction": "Comparing a custom default object to a string can raise. Only a string value of length zero should enter this branch. Replace the elif line only."
+      }
+    },
+    "current": "patch-current",
+    "challenger": "patch-challenger",
+    "randomized_attempts": 120,
+    "assignment_seed": 417,
+    "policy": {
+      "minimum_win": 0.95,
+      "max_tokens_per_fix": 3000,
+      "minimum_per_arm": 50,
+      "no_sealed_losses": true,
+      "needs_sealed_gain": true
+    },
+    "public_bugs": 2,
+    "sealed_bugs": 3,
+    "fingerprint": "c5710f415ecc97adb88b491280a6e37aa8cbe2ee58f69ebe0c7a3067795f714d"
+  },
+  "paired": {
+    "both": [
+      "click-3299"
+    ],
+    "current_only": [],
+    "challenger_only": [],
+    "neither": [
+      "click-3865"
+    ],
+    "unresolved": []
+  },
+  "sealed": {
+    "both": [],
+    "current_only": [],
+    "challenger_only": [],
+    "neither": [
+      "click-3884",
+      "click-3642",
+      "click-3152"
+    ],
+    "unresolved": []
+  },
+  "arms": {
+    "patch-current": {
+      "label": "Minimal edit",
+      "public": {
+        "attempts": 2,
+        "distinct_bugs": 2,
+        "fixes": 1,
+        "tokens": 99,
+        "tokens_per_fix": 99.0,
+        "statuses": {
+          "passed": 1,
+          "no_patch": 1
+        }
+      },
+      "sealed": {
+        "attempts": 3,
+        "distinct_bugs": 3,
+        "fixes": 0,
+        "tokens": 177,
+        "tokens_per_fix": null,
+        "statuses": {
+          "bug_remains": 2,
+          "existing_test_regression": 1
+        }
+      },
+      "randomized": {
+        "attempts": 68,
+        "distinct_bugs": 2,
+        "fixes": 33,
+        "tokens": 3421,
+        "tokens_per_fix": 103.67,
+        "statuses": {
+          "no_patch": 35,
+          "passed": 33
+        }
+      }
+    },
+    "patch-challenger": {
+      "label": "Trace the contract",
+      "public": {
+        "attempts": 2,
+        "distinct_bugs": 2,
+        "fixes": 1,
+        "tokens": 94,
+        "tokens_per_fix": 94.0,
+        "statuses": {
+          "passed": 1,
+          "bug_remains": 1
+        }
+      },
+      "sealed": {
+        "attempts": 3,
+        "distinct_bugs": 3,
+        "fixes": 0,
+        "tokens": 213,
+        "tokens_per_fix": null,
+        "statuses": {
+          "invalid_patch": 1,
+          "existing_test_regression": 1,
+          "no_patch": 1
+        }
+      },
+      "randomized": {
+        "attempts": 52,
+        "distinct_bugs": 2,
+        "fixes": 27,
+        "tokens": 2407,
+        "tokens_per_fix": 89.15,
+        "statuses": {
+          "passed": 27,
+          "bug_remains": 22,
+          "existing_test_regression": 3
+        }
+      }
+    }
+  },
+  "repeatability": [
+    {
+      "case_id": "click-3299",
+      "title": "An option default crashes help rendering",
+      "pr": 3299,
+      "arms": {
+        "patch-current": {
+          "attempts": 33,
+          "distinct_bugs": 1,
+          "fixes": 33,
+          "tokens": 726,
+          "tokens_per_fix": 22.0,
+          "statuses": {
+            "passed": 33
+          }
+        },
+        "patch-challenger": {
+          "attempts": 27,
+          "distinct_bugs": 1,
+          "fixes": 27,
+          "tokens": 648,
+          "tokens_per_fix": 24.0,
+          "statuses": {
+            "passed": 27
+          }
+        }
+      }
+    },
+    {
+      "case_id": "click-3865",
+      "title": "Short help mistakes abbreviations for sentence endings",
+      "pr": 3865,
+      "arms": {
+        "patch-current": {
+          "attempts": 35,
+          "distinct_bugs": 1,
+          "fixes": 0,
+          "tokens": 2695,
+          "tokens_per_fix": null,
+          "statuses": {
+            "no_patch": 35
+          }
+        },
+        "patch-challenger": {
+          "attempts": 25,
+          "distinct_bugs": 1,
+          "fixes": 0,
+          "tokens": 1759,
+          "tokens_per_fix": null,
+          "statuses": {
+            "bug_remains": 22,
+            "existing_test_regression": 3
+          }
+        }
+      }
+    }
+  ],
+  "decision": {
+    "eligible": false,
+    "reasons": [
+      "Flagsmith did not establish the frozen 95% win probability threshold.",
+      "The sealed check requires a verified gain and a result for every pair."
+    ],
+    "win_probability": 0.6385321025087417
+  },
+  "flagsmith": {
+    "id": 46,
+    "url": "http://localhost:8100/project/1/environment/54YbjqCXAtowN5YUD5hZFe/experiments/46",
+    "metric_id": 5,
+    "variant_id": 42,
+    "before": {
+      "enabled": true,
+      "value": "patch-current"
+    },
+    "results": {
+      "as_of": "2026-11-28T12:39:03.244615Z",
+      "last_error_at": null,
+      "refresh_requested_at": "2026-11-28T12:39:03.135958Z",
+      "payload": {
+        "metrics": [
+          {
+            "variants": {
+              "control": {
+                "n": 68,
+                "sum": 33.0,
+                "sum_squares": 33.0
+              },
+              "patch-challenger": {
+                "n": 52,
+                "sum": 27.0,
+                "sum_squares": 27.0
+              }
+            },
+            "inference": {
+              "patch-challenger": {
+                "lift": 0.06993006993007002,
+                "ci_low": -0.3166588188375426,
+                "ci_high": 0.4565189586976826,
+                "chance_to_win": 0.6385321025087417
+              }
+            },
+            "metric_id": 5,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-28T12:00:00+00:00",
+                  "converted_identities": {
+                    "control": 33,
+                    "patch-challenger": 27
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          }
+        ],
+        "srm_p_value": null,
+        "exposures_timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-28T12:00:00+00:00",
+              "new_identities": {
+                "control": 68,
+                "patch-challenger": 52
+              }
+            }
+          ],
+          "granularity": "hour"
+        }
+      },
+      "is_final": false
+    },
+    "reconciled": true,
+    "counts": {
+      "control": {
+        "n": 68,
+        "sum": 33.0,
+        "sum_squares": 33.0
+      },
+      "patch-challenger": {
+        "n": 52,
+        "sum": 27.0,
+        "sum_squares": 27.0
+      }
+    },
+    "arms": {
+      "patch-current": {
+        "attempts": 68,
+        "distinct_bugs": 2,
+        "fixes": 33,
+        "tokens": 3421,
+        "tokens_per_fix": 103.67,
+        "statuses": {
+          "no_patch": 35,
+          "passed": 33
+        }
+      },
+      "patch-challenger": {
+        "attempts": 52,
+        "distinct_bugs": 2,
+        "fixes": 27,
+        "tokens": 2407,
+        "tokens_per_fix": 89.15,
+        "statuses": {
+          "passed": 27,
+          "bug_remains": 22,
+          "existing_test_regression": 3
+        }
+      }
+    },
+    "ratio_mismatch": false,
+    "win_probability": 0.6385321025087417,
+    "policy_close": {
+      "actor": "policy",
+      "before": {
+        "enabled": true,
+        "value": "patch-current"
+      },
+      "after": {
+        "enabled": true,
+        "value": "patch-current"
+      },
+      "at": "2026-11-28T12:39:06.026238+00:00",
+      "reasons": [
+        "Flagsmith did not establish the frozen 95% win probability threshold.",
+        "The sealed check requires a verified gain and a result for every pair."
+      ]
+    }
+  },
+  "historic_checks": {
+    "click-3299": {
+      "before": {
+        "hidden": {
+          "status": "failed",
+          "exit_code": 1,
+          "ms": 1813
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1140
+        }
+      },
+      "after": {
+        "hidden": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1782
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1281
+        }
+      }
+    },
+    "click-3865": {
+      "before": {
+        "hidden": {
+          "status": "failed",
+          "exit_code": 1,
+          "ms": 1500
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 984
+        }
+      },
+      "after": {
+        "hidden": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1500
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1171
+        }
+      }
+    },
+    "click-3884": {
+      "before": {
+        "hidden": {
+          "status": "failed",
+          "exit_code": 1,
+          "ms": 2063
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1281
+        }
+      },
+      "after": {
+        "hidden": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1641
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1484
+        }
+      }
+    },
+    "click-3642": {
+      "before": {
+        "hidden": {
+          "status": "failed",
+          "exit_code": 1,
+          "ms": 1969
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1344
+        }
+      },
+      "after": {
+        "hidden": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 2016
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1250
+        }
+      }
+    },
+    "click-3152": {
+      "before": {
+        "hidden": {
+          "status": "failed",
+          "exit_code": 1,
+          "ms": 2125
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1937
+        }
+      },
+      "after": {
+        "hidden": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1625
+        },
+        "existing": {
+          "status": "passed",
+          "exit_code": 0,
+          "ms": 1578
+        }
+      }
+    }
+  },
+  "walkthrough_attempts": [
+    {
+      "id": "patch-6c7f8e80de6e453095307dc62b243fea",
+      "strategy": "patch-current",
+      "result": {
+        "patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3110,7 +3110,7 @@\n                 )[1]\n             elif self.is_bool_flag and not self.secondary_opts and not default_value:\n                 default_string = \"\"\n-            elif default_value == \"\":\n+            elif isinstance(default_value, str) and default_value == '':\n                 default_string = '\"\"'\n             else:\n                 default_string = str(default_value)\n",
+        "tokens": 22,
+        "inference_ms": 1203,
+        "passed": true,
+        "checks": {
+          "hidden": {
+            "status": "passed",
+            "exit_code": 0,
+            "log": "..                                                                       [100%]\n2 passed, 550 deselected in 0.20s",
+            "ms": 1968
+          },
+          "existing": {
+            "status": "passed",
+            "exit_code": 0,
+            "log": "..............                                                           [100%]\n14 passed, 537 deselected in 0.35s",
+            "ms": 1672
+          }
+        },
+        "test_ms": 3640,
+        "category": "passed"
+      }
+    },
+    {
+      "id": "patch-36d06fa98fde4d08bc11962ff90c24b7",
+      "strategy": "patch-challenger",
+      "result": {
+        "patch": "--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -3110,7 +3110,7 @@\n                 )[1]\n             elif self.is_bool_flag and not self.secondary_opts and not default_value:\n                 default_string = \"\"\n-            elif default_value == \"\":\n+            elif isinstance(default_value, str) and len(default_value) == 0:\n                 default_string = '\"\"'\n             else:\n                 default_string = str(default_value)\n",
+        "tokens": 24,
+        "inference_ms": 1297,
+        "passed": true,
+        "checks": {
+          "hidden": {
+            "status": "passed",
+            "exit_code": 0,
+            "log": "..                                                                       [100%]\n2 passed, 550 deselected in 0.21s",
+            "ms": 2031
+          },
+          "existing": {
+            "status": "passed",
+            "exit_code": 0,
+            "log": "..............                                                           [100%]\n14 passed, 537 deselected in 0.31s",
+            "ms": 1672
+          }
+        },
+        "test_ms": 3703,
+        "category": "passed"
+      }
+    }
+  ]
+}

@@ -237,14 +237,14 @@ export function LandingPage() {
     <main><Hero onDemo={openDemo} /><Marquee /><AboutStatement /><BentoStats /><HowItWorks /><CtaPanel /></main>
     <Footer onDemo={openDemo} />
     <dialog className="landing-demo" ref={dialog} onClose={() => setShowDemo(false)} aria-labelledby="landing-demo-title">
-      <div className="landing-demo-header"><h2 id="landing-demo-title">Darwin experiment walkthrough</h2><button type="button" aria-label="Close demo" onClick={() => dialog.current?.close()}><X aria-hidden="true" /></button></div>
-      {showDemo && <video controls playsInline preload="metadata" src={demo} aria-label="Recorded Darwin console walkthrough" />}
+      <div className="landing-demo-header"><h2 id="landing-demo-title">Darwin PatchReplay walkthrough</h2><button type="button" aria-label="Close demo" onClick={() => dialog.current?.close()}><X aria-hidden="true" /></button></div>
+      {showDemo && <video controls playsInline preload="metadata" src={demo} aria-label="Recorded PatchReplay walkthrough" />}
       <details className="landing-transcript"><summary>Read the walkthrough</summary>
         <ol>
-          <li>Flagsmith assigned the standard-budget arena’s predefined trials. The agent generated Python, which isolated pytest scored.</li>
-          <li>In a separate arena, G07 cleared the quality and sandbox gates. The completion-token budget blocked its advancement.</li>
-          <li>G05 passed the paired holdout. A human approved its release, and an ordinary runtime request confirmed that Flagsmith served G05.</li>
-          <li>The approved rollback restored G01 through the same flag. The lineage view records both strategies.</li>
+          <li>The upstream Click regression fails on the pre-fix revision and passes on the merged revision.</li>
+          <li>The current agent and challenger generate distinct patches for the same checkout. Both pass the protected checks.</li>
+          <li>Darwin reruns the saved patch with no additional inference.</li>
+          <li>Flagsmith reconciles the randomized attempts. The sealed check and confidence threshold keep the current strategy in place.</li>
         </ol>
       </details>
     </dialog>

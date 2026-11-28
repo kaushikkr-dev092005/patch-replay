@@ -9,7 +9,7 @@ type Bug = { id: string; pr: number; title: string; problem: string; split: stri
 const buckets = { both: 'Both fixed', current_only: 'Fixes lost', challenger_only: 'Fixes gained', neither: 'Neither fixed', unresolved: 'Unresolved' }
 type Bucket = keyof typeof buckets
 type Groups = Record<Bucket, string[]>
-type Totals = { attempts: number; distinct_bugs: number; fixes: number; tokens: number | null; tokens_per_fix: number | null }
+type Totals = { attempts: number; distinct_bugs: number; fixes: number; tokens: number | null; tokens_per_fix: number | null; statuses: Record<string, number> }
 type Flag = { enabled: boolean; value: string }
 type Campaign = {
   id: string; status: string; created_at: string; reason: string | null; bugs: Bug[]; paired: Groups; sealed: Groups | null
@@ -109,12 +109,13 @@ function Release({ campaign, refresh }: { campaign: Campaign; refresh: () => Pro
   }
   const reviewable = experiment && ['awaiting_review', 'awaiting_results', 'interrupted', 'applying_review', 'policy_retained'].includes(campaign.status)
   return <section id="patch-release" className="pr-panel pr-release" aria-labelledby="pr-release-title">
-    <div className="pr-bug-heading"><div><p className="pr-eyebrow"><ShieldCheck size={14} /> Release check</p><h2 id="pr-release-title">{review?.status === 'applied' ? review.action === 'retain' ? 'Current version retained' : 'Challenger rolled out' : !experiment?.reconciled ? 'Awaiting experiment evidence' : decision.eligible ? 'Ready for maintainer review' : 'Keep the current version'}</h2></div>
+    <div className="pr-bug-heading"><div><p className="pr-eyebrow"><ShieldCheck size={14} /> Release check</p><h2 id="pr-release-title">{review?.status === 'applied' ? review.action === 'retain' ? 'Current version retained' : 'Challenger rolled out' : experiment?.policy_close ? 'Current version retained' : campaign.status === 'paired_complete' ? 'Paired evidence only' : !experiment?.reconciled ? 'Awaiting experiment evidence' : decision.eligible ? 'Ready for maintainer review' : 'Keep the current version'}</h2></div>
       {experiment && <a className="pr-button" href={experiment.url} target="_blank" rel="noreferrer">Flagsmith #{experiment.id} <ArrowUpRight size={14} /></a>}</div>
     <div className="pr-table-wrap"><table><thead><tr><th>Evidence</th><th>Current · {arms[plan.current].label}</th><th>Challenger · {arms[plan.challenger].label}</th></tr></thead><tbody>
       <tr><th scope="row">Public paired fixes</th>{[plan.current, plan.challenger].map(key => <td key={key}>{arms[key].public.fixes} / {arms[key].public.distinct_bugs} bugs</td>)}</tr>
       <tr><th scope="row">Sealed fixes</th>{[plan.current, plan.challenger].map(key => <td key={key}>{arms[key].sealed ? `${arms[key].sealed.fixes} / ${arms[key].sealed.distinct_bugs} bugs` : '—'}</td>)}</tr>
       <tr><th scope="row">Regressions on distinct bugs</th><td>Control</td><td>{campaign.sealed ? `${campaign.paired.current_only.length} public · ${campaign.sealed.current_only.length} sealed` : 'Sealed check pending'}</td></tr>
+      <tr><th scope="row">Existing-suite regressions on sealed attempts</th>{[plan.current, plan.challenger].map(key => <td key={key}>{arms[key].sealed ? arms[key].sealed.statuses.existing_test_regression ?? 0 : '—'}</td>)}</tr>
       <tr><th scope="row">Randomized verified fixes</th>{[plan.current, plan.challenger].map(key => <td key={key}>{arms[key].randomized.fixes} / {arms[key].randomized.attempts} attempts · {arms[key].randomized.distinct_bugs} distinct bugs</td>)}</tr>
       <tr><th scope="row">Flagsmith exposures / conversions</th>{['control', plan.challenger].map(key => <td key={key}>{format(experiment?.counts?.[key]?.n)} / {format(experiment?.counts?.[key]?.sum)}</td>)}</tr>
       <tr><th scope="row">Win probability</th><td>Control</td><td>{percent(decision.win_probability)}</td></tr>
@@ -184,7 +185,7 @@ export default function PatchReplay() {
     <a className="pr-skip" href="#patch-content" onClick={event => { event.preventDefault(); document.getElementById('patch-content')?.focus() }}>Skip to content</a>
     <header className="pr-top"><a className="pr-brand" href="#home"><span><Dna size={21} /></span> Darwin</a>
       <nav aria-label="Darwin workflows"><a aria-current="page" href="#patchreplay"><GitCompareArrows size={16} /> PatchReplay</a><a href="#arena"><FlaskConical size={16} /> Strategy lab</a></nav>
-      <span className="pr-pill"><i />{campaign?.experiment ? 'Live Flagsmith' : error ? 'Disconnected' : data ? 'Local workspace' : 'Connecting'}</span></header>
+      <span className="pr-pill"><i />{error ? 'Disconnected' : campaign?.experiment?.reconciled ? 'Recorded Flagsmith' : campaign?.experiment ? 'Live Flagsmith' : data ? 'Local workspace' : 'Connecting'}</span></header>
     <main className="pr-main" id="patch-content" tabIndex={-1}>
       <div className="pr-intro"><div><p className="pr-eyebrow"><GitCompareArrows size={15} /> Coding-agent upgrade review</p><h1>PatchReplay</h1><p>Which bugs will the upgrade fix, which fixes will you lose, and should you roll it out?</p></div>
         {campaign && <button className="pr-button" onClick={() => document.getElementById('patch-release')?.scrollIntoView({ behavior: 'auto' })}>Release decision <ChevronRight size={15} /></button>}</div>
