@@ -1,5 +1,5 @@
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleHelp, Dna, FlaskConical, GitCompareArrows, GitPullRequest, LockKeyhole, RotateCcw, ShieldCheck } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleHelp, Dna, FlaskConical, GitCompareArrows, GitPullRequest, LockKeyhole, Menu, RotateCcw, ShieldCheck, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import './patchreplay.css'
 
 type CheckResult = { status: string; log: string; ms: number }
@@ -8,6 +8,7 @@ type Attempt = { id: string; strategy: string; result: (Outcome & { patch: strin
 type Bug = { id: string; pr: number; title: string; problem: string; split: string; base: string; fix: string; url: string; repository: string; test: string; existing_test: string; targets: string[]; historical?: { before: Outcome; after: Outcome; verified: boolean }; attempts?: Attempt[] }
 const buckets = { both: 'Both fixed', current_only: 'Fixes lost', challenger_only: 'Fixes gained', neither: 'Neither fixed', unresolved: 'Unresolved' }
 type Bucket = keyof typeof buckets
+const summaryBuckets = ['both', 'current_only', 'challenger_only', 'neither'] as const
 type Groups = Record<Bucket, string[]>
 type Totals = { attempts: number; distinct_bugs: number; fixes: number; tokens: number | null; tokens_per_fix: number | null; statuses: Record<string, number> }
 type Flag = { enabled: boolean; value: string }
@@ -27,14 +28,121 @@ const format = (value: number | null | undefined) => value == null ? '—' : new
 const percent = (value: number | null | undefined) => value == null ? '—' : `${format(value * 100)}%`
 const words = (value: string) => value.replaceAll('_', ' ')
 const active = ['frozen', 'verifying_history', 'paired', 'sealed', 'randomized']
+const unavailable = new Set(['runner_failure', 'inference_failure', 'assignment_failure'])
+const strategies = [{ role: 'Current strategy', key: 'current' }, { role: 'Challenger', key: 'challenger' }] as const
 
-async function request<T>(path = '', body?: object, token?: string): Promise<T> {
+async function request<T>(path = '', body?: object, token?: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/patchreplay${path}`, body ? {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Darwin-Approval': token } : {}) }, body: JSON.stringify(body),
-  } : undefined)
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Darwin-Approval': token } : {}) }, body: JSON.stringify(body), signal,
+  } : { signal })
   const data = await response.json()
-  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'PatchReplay could not complete the request.')
+  if (!response.ok) {
+    const validation = Array.isArray(data.detail) ? data.detail.map(({ msg }: { msg: string }) => msg).filter(Boolean).join(' ') : ''
+    throw new Error(typeof data.detail === 'string' ? data.detail : validation || 'PatchReplay could not complete the request.')
+  }
   return data as T
+}
+
+function openSection(id: string) {
+  const section = document.getElementById(id)
+  section?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'start' })
+}
+
+function WorkspaceNav({ showRelease, close }: { showRelease: boolean; close?: () => void }) {
+  function go(event: MouseEvent<HTMLAnchorElement>, id: string) {
+    event.preventDefault()
+    close?.()
+    requestAnimationFrame(() => openSection(id))
+  }
+
+  return <>
+    <a className="pr-brand" href="#home"><span className="pr-mark"><Dna size={19} aria-hidden="true" /></span><span className="pr-brand-text"><small>Workspace</small><strong>PatchReplay</strong></span></a>
+    <nav className="pr-nav" aria-label="Workspace navigation">
+      <a aria-current="page" href="#patchreplay" title="Upgrade review" onClick={close}><GitCompareArrows size={16} aria-hidden="true" /><span>Upgrade review</span></a>
+      <a href="#arena" title="Strategy lab"><FlaskConical size={16} aria-hidden="true" /><span>Strategy lab</span></a>
+      <div className="pr-nav-divider" />
+      <a href="#patch-evidence" title="Bug evidence" onClick={event => go(event, 'patch-evidence')}><GitPullRequest size={16} aria-hidden="true" /><span>Bug evidence</span></a>
+      {showRelease && <a href="#patch-release" title="Release decision" onClick={event => go(event, 'patch-release')}><ShieldCheck size={16} aria-hidden="true" /><span>Release decision</span></a>}
+    </nav>
+  </>
+}
+
+function observed(bug: Bug, strategy?: string) {
+  const result = bug.attempts?.find(item => item.strategy === strategy)?.result
+  if (!result) return { tone: 'missing', label: 'Missing evidence', detail: 'No observed result' }
+  if (unavailable.has(result.category)) return { tone: 'missing', label: 'Unresolved', detail: words(result.category) }
+  if (result.passed) return { tone: 'verified', label: 'Verified fix', detail: 'Verified fix' }
+  return { tone: 'failed', label: 'Failed attempt', detail: words(result.category) }
+}
+
+function OutcomeMark({ tone }: { tone: string }) {
+  return <span className={`pr-outcome-mark pr-${tone}`} aria-hidden="true">
+    {tone === 'verified' && <Check size={13} strokeWidth={2.4} />}{tone === 'failed' && <X size={13} strokeWidth={2.1} />}
+  </span>
+}
+
+function ReplayMatrix({ bugs, campaign, selected, split, sealedOpen, changeSplit, openBug }: {
+  bugs: Bug[]; campaign?: Campaign | null; selected?: string; split: 'public' | 'sealed'; sealedOpen: boolean;
+  changeSplit: (split: 'public' | 'sealed') => void; openBug: (id: string) => void;
+}) {
+  const [tip, setTip] = useState<{ left: number; top: number; issue: number; role: string; result: string } | null>(null)
+
+  useEffect(() => {
+    function hide() { setTip(null) }
+    window.addEventListener('scroll', hide, { passive: true, capture: true })
+    window.addEventListener('resize', hide)
+    return () => { window.removeEventListener('scroll', hide, true); window.removeEventListener('resize', hide) }
+  }, [])
+
+  function show(target: HTMLButtonElement, issue: number, role: string, result: string) {
+    const rect = target.getBoundingClientRect()
+    setTip({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 218)),
+      top: rect.bottom + 61 > window.innerHeight ? Math.max(4, rect.top - 58) : rect.bottom + 7, issue, role, result })
+  }
+
+  return <section className="pr-panel pr-matrix" aria-labelledby="pr-matrix-title">
+    <header className="pr-panel-strip"><h2 id="pr-matrix-title">Replay outcomes</h2></header>
+    <div className="pr-matrix-body">
+      <div className="pr-matrix-tools">
+        <ul className="pr-legend" aria-label="Outcome legend">
+          {([['verified', 'Verified fix'], ['failed', 'Failed attempt'], ['missing', 'Missing evidence']] as const).map(([tone, label]) => <li key={tone}><OutcomeMark tone={tone} />{label}</li>)}
+        </ul>
+        <div className="pr-tabs" role="group" aria-label="Replay splits">
+          <button type="button" aria-pressed={split === 'public'} onClick={() => changeSplit('public')}>Public replay</button>
+          <button type="button" aria-pressed={split === 'sealed'} onClick={() => changeSplit('sealed')}>{!sealedOpen && <LockKeyhole size={13} aria-hidden="true" />} Sealed check</button>
+        </div>
+      </div>
+      {bugs.length ? <div className="pr-matrix-scroll" role="region" aria-label="Replay outcome matrix" tabIndex={0}><table>
+        <thead><tr><th scope="col">Strategy</th>{bugs.map(bug => <th scope="col" key={bug.id}>
+          <button className="pr-issue-cell" type="button" aria-label={`Open evidence for issue #${bug.pr}`} aria-pressed={selected === bug.id} onClick={() => openBug(bug.id)}>#{bug.pr}</button>
+        </th>)}</tr></thead>
+        <tbody>{strategies.map(({ key, role }) => <tr key={key}><th scope="row">{role}</th>{bugs.map(bug => {
+          const result = observed(bug, campaign?.plan[key])
+          const description = result.label === result.detail ? result.label : `${result.label} · ${result.detail}`
+          return <td key={bug.id}><button type="button" className="pr-matrix-cell" aria-label={`#${bug.pr}, ${role}, ${description}. Open evidence.`}
+            aria-pressed={selected === bug.id} onClick={() => { setTip(null); openBug(bug.id) }}
+            onMouseEnter={event => show(event.currentTarget, bug.pr, role, description)} onMouseLeave={() => setTip(null)}
+            onFocus={event => show(event.currentTarget, bug.pr, role, description)} onBlur={() => setTip(null)}
+            onKeyDown={event => { if (event.key === 'Escape') setTip(null) }}><OutcomeMark tone={result.tone} /></button></td>
+        })}</tr>)}</tbody>
+      </table></div> : <p className="pr-matrix-empty">{split === 'sealed' && !sealedOpen ? 'The sealed bug list opens after both strategies finish the unseen checks.' : 'No replay bugs are available for this run.'}</p>}
+    </div>
+    {tip && <div className="pr-tooltip" role="tooltip" style={{ left: tip.left, top: tip.top }}><strong>#{tip.issue} · {tip.role}</strong><span>{tip.result}</span></div>}
+  </section>
+}
+
+function EvidenceList({ bugs, campaign, outcomes, selected, openBug }: {
+  bugs: Bug[]; campaign?: Campaign | null; outcomes: Map<string, Bucket>; selected?: string; openBug: (id: string) => void;
+}) {
+  return <div className="pr-evidence-scroll" role="region" aria-label="Bug outcomes table" tabIndex={0}><table className="pr-evidence-table">
+    <thead><tr><th scope="col">Issue</th><th scope="col">Current strategy</th><th scope="col">Challenger</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>{bugs.map(bug => <tr key={bug.id} data-selected={bug.id === selected}>
+      <th scope="row"><button type="button" aria-pressed={bug.id === selected} onClick={() => openBug(bug.id)}><code>#{bug.pr}</code><span>{bug.title}</span></button></th>
+      {strategies.map(({ key }) => { const result = observed(bug, campaign?.plan[key]); return <td key={key}><span className="pr-evidence-result"><OutcomeMark tone={result.tone} />{result.label}</span></td> })}
+      <td>{buckets[outcomes.get(bug.id) ?? 'unresolved']}</td>
+    </tr>)}</tbody>
+  </table></div>
 }
 
 function ResultLog({ title, check }: { title: string; check: CheckResult }) {
@@ -59,7 +167,7 @@ function Candidate({ attempt, label, challenger }: { attempt?: Attempt; label: s
     finally { setBusy(false) }
   }
   return <article className="pr-panel pr-candidate">
-    <header><div><p className={`pr-eyebrow ${challenger ? 'pr-violet' : ''}`}>{challenger ? 'Challenger' : 'Current'}</p><h3>{label}</h3></div>
+    <header><div><p className="pr-eyebrow">{challenger ? 'Challenger' : 'Current'}</p><h3>{label}</h3></div>
       {result && <span className={`pr-pill ${result.passed ? 'pr-good' : 'pr-warn'}`}>{result.passed ? 'Verified fix' : words(result.category)}</span>}
     </header>
     {result ? <>
@@ -108,7 +216,7 @@ function Release({ campaign, refresh }: { campaign: Campaign; refresh: () => Pro
     void change(() => request(`/runs/${campaign.id}/review`, { who: fields.get('who'), notes: fields.get('notes'), action: review?.action || action }, String(fields.get('token'))))
   }
   const reviewable = experiment && ['awaiting_review', 'awaiting_results', 'interrupted', 'applying_review', 'policy_retained'].includes(campaign.status)
-  return <section id="patch-release" className="pr-panel pr-release" aria-labelledby="pr-release-title">
+  return <section id="patch-release" className="pr-panel pr-release" tabIndex={-1} aria-labelledby="pr-release-title">
     <div className="pr-bug-heading"><div><p className="pr-eyebrow"><ShieldCheck size={14} /> Release check</p><h2 id="pr-release-title">{review?.status === 'applied' ? review.action === 'retain' ? 'Current version retained' : 'Challenger rolled out' : experiment?.policy_close ? 'Current version retained' : campaign.status === 'paired_complete' ? 'Paired evidence only' : !experiment?.reconciled ? 'Awaiting experiment evidence' : decision.eligible ? 'Ready for maintainer review' : 'Keep the current version'}</h2></div>
       {experiment && <a className="pr-button" href={experiment.url} target="_blank" rel="noreferrer">Flagsmith #{experiment.id} <ArrowUpRight size={14} /></a>}</div>
     <div className="pr-table-wrap"><table><thead><tr><th>Evidence</th><th>Current · {arms[plan.current].label}</th><th>Challenger · {arms[plan.challenger].label}</th></tr></thead><tbody>
@@ -159,19 +267,48 @@ export default function PatchReplay() {
   const [error, setError] = useState('')
   const [launchError, setLaunchError] = useState('')
   const [busy, setBusy] = useState(false)
+  const drawer = useRef<HTMLDialogElement>(null)
+  const pending = useRef<AbortController | null>(null)
   const refresh = useCallback(async () => {
-    try { setData(await request<Dashboard>(run ? `?campaign=${encodeURIComponent(run)}` : '')); setError('') }
-    catch (failure) { setError((failure as Error).message) }
+    pending.current?.abort()
+    const controller = new AbortController()
+    pending.current = controller
+    try {
+      const next = await request<Dashboard>(run ? `?campaign=${encodeURIComponent(run)}` : '', undefined, undefined, controller.signal)
+      if (!controller.signal.aborted) { setData(next); setError('') }
+    } catch (failure) {
+      if (!controller.signal.aborted) setError((failure as Error).message)
+    }
   }, [run])
-  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 3000); return () => window.clearInterval(timer) }, [refresh])
+  useEffect(() => {
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 3000)
+    return () => { window.clearInterval(timer); pending.current?.abort() }
+  }, [refresh])
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 700px)')
+    const closeOnDesktop = () => { if (!mobile.matches) drawer.current?.close() }
+    mobile.addEventListener('change', closeOnDesktop)
+    return () => mobile.removeEventListener('change', closeOnDesktop)
+  }, [])
 
   const campaign = data?.campaign
   const cases = campaign?.bugs || data?.public_bugs || []
   const groups = split === 'public' ? campaign?.paired : campaign?.sealed
-  const visible = cases.filter(bug => bug.split === split && (!filter || groups?.[filter].includes(bug.id)))
+  const splitBugs = cases.filter(bug => bug.split === split)
+  const outcomes = new Map<string, Bucket>()
+  for (const key of Object.keys(buckets) as Bucket[]) {
+    groups?.[key].forEach(id => outcomes.set(id, key))
+  }
+  const visible = filter ? splitBugs.filter(bug => outcomes.get(bug.id) === filter) : splitBugs
   const bug = visible.find(item => item.id === selected) || visible[0]
   const inProgress = Boolean(campaign && active.includes(campaign.status))
   function selectSplit(target: typeof split) { setSplit(target); setFilter(null); setSelected('') }
+  function openFromMatrix(id: string) {
+    if (filter && outcomes.get(id) !== filter) setFilter(null)
+    setSelected(id)
+    requestAnimationFrame(() => openSection('patch-bug-detail'))
+  }
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
@@ -181,40 +318,69 @@ export default function PatchReplay() {
       selectSplit('public'); setRun(result.id)
     } catch (failure) { setLaunchError((failure as Error).message) } finally { setBusy(false) }
   }
+  const source = error ? 'Disconnected' : campaign?.experiment?.reconciled ? 'Recorded Flagsmith' : campaign?.experiment ? 'Live Flagsmith' : data ? 'Local workspace' : 'Connecting'
+
   return <div className="pr-shell">
-    <a className="pr-skip" href="#patch-content" onClick={event => { event.preventDefault(); document.getElementById('patch-content')?.focus() }}>Skip to content</a>
-    <header className="pr-top"><a className="pr-brand" href="#home"><span><Dna size={21} /></span> PatchReplay</a>
-      <nav aria-label="Workflows"><a aria-current="page" href="#patchreplay"><GitCompareArrows size={16} /> Upgrade review</a><a href="#arena"><FlaskConical size={16} /> Strategy lab</a></nav>
-      <span className="pr-pill"><i />{error ? 'Disconnected' : campaign?.experiment?.reconciled ? 'Recorded Flagsmith' : campaign?.experiment ? 'Live Flagsmith' : data ? 'Local workspace' : 'Connecting'}</span></header>
-    <main className="pr-main" id="patch-content" tabIndex={-1}>
-      <div className="pr-intro"><div><p className="pr-eyebrow"><GitCompareArrows size={15} /> Coding-agent upgrade review</p><h1>PatchReplay</h1><p>Which bugs will the upgrade fix, which fixes will you lose, and should you roll it out?</p></div>
-        {campaign && <button className="pr-button" onClick={() => document.getElementById('patch-release')?.scrollIntoView({ behavior: 'auto' })}>Release decision <ChevronRight size={15} /></button>}</div>
-      {error && <p className="pr-error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Retry</button></p>}
-      <section className="pr-panel pr-run" aria-label="Comparison runs">
-        <div className="pr-run-row"><div><span className="pr-eyebrow">Comparison</span><p>{campaign ? <><code>{campaign.id}</code> <span className="pr-pill">{words(campaign.status)}</span></> : 'No comparison recorded'}</p></div>
-          {!!data?.history.length && <label className="pr-select">Run<select value={campaign?.id || ''} onChange={event => { selectSplit('public'); setRun(event.target.value) }}>
-            {data.history.map(item => <option key={item.id} value={item.id}>{item.id} · {words(item.status)}</option>)}</select></label>}</div>
-        {inProgress && campaign && <div className="pr-progress" aria-live="polite">{Object.entries(campaign.progress).map(([phase, count]) => <span key={phase}>{phase} <strong>{count.finished}/{count.planned}</strong></span>)}</div>}
-        {campaign?.reason && <p className="pr-error">{campaign.reason}</p>}
-        <details className="pr-log"><summary>Start a frozen comparison</summary><form className="pr-form" onSubmit={event => void start(event)}>
-          <label>Randomized attempts<input name="randomized_attempts" type="number" defaultValue={120} min={0} max={240} /></label><label>Completion-token ceiling<input name="token_ceiling" type="number" defaultValue={850} min={150} max={1500} /></label>
-          <label>Minimum per arm<input name="minimum_arm" type="number" defaultValue={50} min={5} max={120} /></label><label>Maximum tokens per verified fix<input name="max_tokens_per_fix" type="number" defaultValue={3000} min={100} max={100000} /></label>
-          <p className="pr-form-wide">Both strategies use the same model, tools, seed and ceiling. Use zero randomized attempts for paired checks alone.</p>
-          <button className="pr-button pr-primary" disabled={inProgress || busy}>{busy ? 'Freezing…' : 'Freeze and run'}</button></form></details>
-        {launchError && <p className="pr-error" role="alert">{launchError}</p>}
-      </section>
-      <section className="pr-pairs" aria-labelledby="pr-pairs-title"><div className="pr-section-head"><div><h2 id="pr-pairs-title">What changed?</h2><p>One matched attempt per strategy on each distinct bug.</p></div>
-        <div className="pr-tabs" aria-label="Replay splits"><button aria-pressed={split === 'public'} onClick={() => selectSplit('public')}>Public replay</button><button aria-pressed={split === 'sealed'} onClick={() => selectSplit('sealed')}><LockKeyhole size={13} /> Sealed check</button></div></div>
-        <div className="pr-buckets">{(Object.keys(buckets) as Bucket[]).filter(key => key !== 'unresolved' || Boolean(groups?.unresolved.length)).map(key => <button key={key} type="button" className={`pr-bucket pr-${key}`} aria-pressed={filter === key} onClick={() => { setFilter(filter === key ? null : key); setSelected('') }}>
-          <span>{buckets[key]}</span><strong>{format(groups?.[key].length)}</strong><ChevronRight size={16} aria-hidden="true" /></button>)}</div>
-        {visible.length > 0 && <nav className="pr-case-list" aria-label="Matching bugs">{visible.map(item => <button key={item.id} type="button" aria-pressed={bug?.id === item.id} onClick={() => setSelected(item.id)}><GitPullRequest size={14} /> #{item.pr} {item.title}</button>)}</nav>}
-        {bug ? <>
-          <Historical bug={bug} />
-          {campaign && <div className="pr-candidates" aria-label="Side-by-side patches">{[campaign.plan.current, campaign.plan.challenger].map((key, index) => <Candidate key={`${campaign.id}/${bug.id}/${key}`} label={campaign.arms[key].label} challenger={index === 1} attempt={bug.attempts?.find(item => item.strategy === key)} />)}</div>}
-        </> : <div className="pr-panel pr-empty"><CircleHelp size={18} /> {split === 'sealed' && !groups ? 'The sealed bug list opens after both strategies finish the unseen checks.' : 'No bugs in this group.'}</div>}
-      </section>
-      {campaign && <Release key={campaign.id} campaign={campaign} refresh={refresh} />}
-      <footer className="pr-footer"><Check size={15} /> Git-pinned source · Protected tests · Recorded release evidence</footer>
-    </main>
+    <a className="pr-skip" href="#patch-content" onClick={event => { event.preventDefault(); openSection('patch-content') }}>Skip to content</a>
+    <div className="pr-frame">
+      <aside className="pr-sidebar"><div className="pr-sidebar-inner"><WorkspaceNav showRelease={Boolean(campaign)} /></div></aside>
+      <div className="pr-workspace">
+        <header className="pr-top">
+          <button className="pr-button pr-drawer-toggle" type="button" aria-label="Open navigation" aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}><Menu size={18} aria-hidden="true" /></button>
+          <nav className="pr-breadcrumb" aria-label="Breadcrumb"><a href="#home">PatchReplay</a><span aria-hidden="true">/</span><span aria-current="page">Upgrade review</span></nav>
+          <span className="pr-source" role="status" data-live={source === 'Live Flagsmith'} data-error={Boolean(error)}><i aria-hidden="true" />{source}</span>
+        </header>
+        <dialog className="pr-drawer" ref={drawer} aria-label="Workspace navigation" onClick={event => { if (event.target === event.currentTarget) drawer.current?.close() }}>
+          <div className="pr-drawer-inner"><button className="pr-button pr-drawer-close" type="button" aria-label="Close navigation" onClick={() => drawer.current?.close()}><X size={18} aria-hidden="true" /></button>
+            <WorkspaceNav showRelease={Boolean(campaign)} close={() => drawer.current?.close()} /></div>
+        </dialog>
+        <main className="pr-main" id="patch-content" tabIndex={-1}>
+          <section className="pr-run" aria-label="Comparison runs">
+            <div className="pr-run-row">
+              <div className="pr-intro"><h1>Upgrade review</h1><p>{campaign ? <><code>{campaign.id}</code> <span className="pr-pill">{words(campaign.status)}</span></> : data ? 'No comparison recorded' : 'Loading comparison'}</p></div>
+              <div className="pr-run-actions">
+                {!!data?.history.length && <div className="pr-select"><label htmlFor="patch-run-select">Run</label>
+                  <select id="patch-run-select" value={campaign?.id || ''} onChange={event => { selectSplit('public'); setRun(event.target.value) }}>
+                    {data.history.map(item => <option key={item.id} value={item.id}>{item.id} · {words(item.status)}</option>)}</select>
+                </div>}
+                {campaign && <button className="pr-button" type="button" onClick={() => openSection('patch-release')}>Release decision <ChevronRight size={15} aria-hidden="true" /></button>}
+              </div>
+            </div>
+            {error && <p className="pr-error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Retry</button></p>}
+            {inProgress && campaign && <div className="pr-progress" aria-live="polite">{Object.entries(campaign.progress).map(([phase, count]) => <span key={phase}>{phase} <strong>{count.finished}/{count.planned}</strong></span>)}</div>}
+            {campaign?.reason && <p className="pr-error">{campaign.reason}</p>}
+            <details className="pr-log"><summary>Start a frozen comparison</summary><form className="pr-form" onSubmit={event => void start(event)}>
+              <label>Randomized attempts<input name="randomized_attempts" type="number" defaultValue={120} min={0} max={240} /></label><label>Completion-token ceiling<input name="token_ceiling" type="number" defaultValue={850} min={150} max={1500} /></label>
+              <label>Minimum per arm<input name="minimum_arm" type="number" defaultValue={50} min={5} max={120} /></label><label>Maximum tokens per verified fix<input name="max_tokens_per_fix" type="number" defaultValue={3000} min={100} max={100000} /></label>
+              <p className="pr-form-wide">Both strategies use the same model, tools, seed and ceiling. Use zero randomized attempts for paired checks alone.</p>
+              <button className="pr-button pr-primary" disabled={inProgress || busy}>{busy ? 'Freezing…' : 'Freeze and run'}</button></form></details>
+            {launchError && <p className="pr-error" role="alert">{launchError}</p>}
+          </section>
+          <section className="pr-buckets" aria-label={`${split === 'public' ? 'Public replay' : 'Sealed check'} summary`}>
+            {summaryBuckets.map(key => <button key={key} type="button" className={`pr-bucket pr-${key}`} aria-pressed={filter === key} aria-controls="patch-evidence" onClick={() => { setFilter(filter === key ? null : key); setSelected('') }}>
+              <span className="pr-bucket-face"><span>{buckets[key]}</span><strong>{format(groups?.[key].length)}</strong>{filter === key && <Check className="pr-bucket-check" size={15} aria-hidden="true" />}</span>
+              <span className="pr-bucket-footer">View bugs <ArrowRight size={14} aria-hidden="true" /></span>
+            </button>)}
+          </section>
+          <ReplayMatrix key={`${campaign?.id ?? 'workspace'}/${split}`} bugs={splitBugs} campaign={campaign} selected={bug?.id} split={split} sealedOpen={Boolean(campaign?.sealed)} changeSplit={selectSplit} openBug={openFromMatrix} />
+          <section id="patch-evidence" className="pr-pairs" aria-labelledby="pr-evidence-title" tabIndex={-1}>
+            <div className="pr-section-head"><div><h2 id="pr-evidence-title">Bug evidence</h2><p aria-live="polite">{filter ? `${buckets[filter]} · ${visible.length} of ${splitBugs.length} bugs` : `${splitBugs.length} ${splitBugs.length === 1 ? 'bug' : 'bugs'} in ${split === 'public' ? 'public replay' : 'sealed check'}`}</p></div>
+              <div className="pr-actions">
+                {!!groups?.unresolved.length && filter !== 'unresolved' && <button className="pr-button" type="button" onClick={() => { setFilter('unresolved'); setSelected('') }}>Unresolved ({groups.unresolved.length})</button>}
+                {filter && <button className="pr-button" type="button" onClick={() => setFilter(null)}>Show all bugs</button>}
+              </div>
+            </div>
+            {visible.length > 0 ? <EvidenceList bugs={visible} campaign={campaign} outcomes={outcomes} selected={bug?.id} openBug={setSelected} /> :
+              <div className="pr-panel pr-empty"><CircleHelp size={18} aria-hidden="true" /> {split === 'sealed' && !groups ? 'Sealed evidence is locked while checks are pending.' : filter ? 'No bugs match this outcome.' : 'No bugs in this run.'}</div>}
+            {bug && <div className="pr-bug-detail" id="patch-bug-detail" tabIndex={-1}>
+              <Historical bug={bug} />
+              {campaign && <div className="pr-candidates" aria-label="Side-by-side patches">{[campaign.plan.current, campaign.plan.challenger].map((key, index) => <Candidate key={`${campaign.id}/${bug.id}/${key}`} label={campaign.arms[key].label} challenger={index === 1} attempt={bug.attempts?.find(item => item.strategy === key)} />)}</div>}
+            </div>}
+          </section>
+          {campaign && <Release key={campaign.id} campaign={campaign} refresh={refresh} />}
+          <footer className="pr-footer"><Check size={15} /> Git-pinned source · Protected tests · Recorded release evidence</footer>
+        </main>
+      </div>
+    </div>
   </div>
 }
