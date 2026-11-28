@@ -113,3 +113,16 @@ The replacement completed as Flagsmith experiment `43`, arena `arena-71a5faf4a4`
 G07 uses G06's prompt and model with a versioned generation contract. A draft containing valid Python with a `while` loop receives one repair request before execution. A second noncompliant answer counts as a failed trial with both drafts' completion tokens. Syntax errors and sandbox-prohibited operations follow the existing path. The sandbox, hidden tests, 95% win threshold and 64-token policy are unchanged. This is a new strategy and the earlier results remain recorded as measured.
 
 The final budget verification is preregistered for 600 fresh identities, 200 per difficulty, seed `2026112705`, and the same isolated `darwin_budget_strategy` flag. G01 remains control. G07's provider, model, seed, temperature and per-request completion limit are inherited from G06. The candidate used the arena failure and no holdout inputs.
+
+### Budget changed the live decision · Flagsmith 44
+
+Arena `arena-31c2946b22` finished all 600 planned identities before analysis. Flagsmith experiment `44` reconciled all exposures and 298 conversions with SQLite at `2026-11-28T07:55:24.726411Z`. Every trial had measured completion tokens and both arms had zero sandbox guardrail breaches. Forty-three G07 trials failed the generation contract after a repair attempt. Those failures stayed in the denominator and both completions counted toward token usage.
+
+| Genome | N | Passed | Pass rate | Completion tokens per task | Flagsmith win probability |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| G01 Direct baseline | 287 | 127 | 44.3% | 97.7 | Control |
+| G07 Contract-checked finite loops | 313 | 171 | 54.6% | 120.0 | 98.811% |
+
+G07 passed the 95% confidence gate. The actual 64-token budget blocked advancement because G07 averaged 120.0 tokens per task. The live decision recorded `changed_winner: true`, `winner_without_budget: G07`, and `budget_only_rejections: [G07]`. The `token_budget_changed_selection` audit entry records the same evidence. Flagsmith completed the experiment with the control rollout. G01 also continues serving on the primary flag while G05's verified holdout proposal awaits human approval.
+
+On the original workstation, the [budget Selection view](http://127.0.0.1:8010/#selection) and [holdout Releases view](http://127.0.0.1:5173/#releases) show the recorded evidence. To read the budget result from the local SQLite workspace, set `DARWIN_DATABASE_URL=sqlite:///darwin-budget-proof.sqlite3` and run `python -m backend.app.cli show arena-31c2946b22`.

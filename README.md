@@ -62,8 +62,18 @@ After an arena closes, run `python -m backend.app.cli mutate <parent-id> <arena-
 | 2026-11-27 | Generation 1 | G03 Self-critique | Qwen2.5-Coder-1.5B-Instruct | 80 | 16 | 566.3 |
 | 2026-11-27 | Generation 2 | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 90 | 43 | 93.1 |
 | 2026-11-27 | Generation 2 | G04 Failure-driven strategy | Qwen2.5-Coder-1.5B-Instruct | 90 | 39 | 87.5 |
+| 2026-11-27 | Constrained budget | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 226 | 107 | 94.8 |
+| 2026-11-27 | Constrained budget | G05 Direct bounded coding | Qwen2.5-Coder-3B-Instruct | 254 | 172 | 99.5 |
+| 2026-11-27 | Standard budget | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 233 | 115 | 95.3 |
+| 2026-11-27 | Standard budget | G05 Direct bounded coding | Qwen2.5-Coder-3B-Instruct | 247 | 148 | 98.7 |
+| 2026-11-27 | Matched holdout | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 30 | 18 | 77.6 |
+| 2026-11-27 | Matched holdout | G05 Direct bounded coding | Qwen2.5-Coder-3B-Instruct | 30 | 20 | 84.4 |
+| 2026-11-28 | Isolated budget verification | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 287 | 127 | 97.7 |
+| 2026-11-28 | Isolated budget verification | G07 Contract-checked finite loops | Qwen2.5-Coder-3B-Instruct | 313 | 171 | 120.0 |
 
-Both rounds retained G01. Generation 1 rejected both challengers on sandbox guardrails. Generation 2's G04 used fewer completion tokens but had a 26.6% probability of beating control, below the 95% threshold. The holdout and human release gates stayed closed. See [the experiment log](docs/EXPERIMENT_LOG.md) for measured rounds, model settings, and the separately labeled integration spike.
+Generation 1 rejected both challengers on sandbox guardrails. Generation 2's G04 used fewer completion tokens and had a 26.6% chance of beating control, below the 95% threshold. The standard-budget round advanced G05 with a 98.15% win probability and zero sandbox breaches. G05 then verified on the 30-task holdout and is awaiting human approval. G01 continues serving ordinary traffic. See [the experiment log](docs/EXPERIMENT_LOG.md) for measured rounds, model settings, and the separately labeled integration spike.
+
+In the isolated live budget verification, G07 cleared the 95% win threshold and the sandbox checks. The 64-token cap blocked advancement at 120.0 completion tokens per task. Darwin recorded that budget alone changed the decision after reconciling all 600 trials with Flagsmith.
 
 ## Limits and claims
 
