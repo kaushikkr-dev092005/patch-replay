@@ -71,7 +71,7 @@ After an arena closes, run `python -m backend.app.cli mutate <parent-id> <arena-
 | 2026-11-28 | Isolated budget verification | G01 Direct baseline | Qwen2.5-Coder-1.5B-Instruct | 287 | 127 | 97.7 |
 | 2026-11-28 | Isolated budget verification | G07 Contract-checked finite loops | Qwen2.5-Coder-3B-Instruct | 313 | 171 | 120.0 |
 
-Generation 1 rejected both challengers on sandbox guardrails. Generation 2's G04 used fewer completion tokens and had a 26.6% chance of beating control, below the 95% threshold. The standard-budget round advanced G05 with a 98.15% win probability and zero sandbox breaches. G05 then verified on the 30-task holdout and is awaiting human approval. G01 continues serving ordinary traffic. See [the experiment log](docs/EXPERIMENT_LOG.md) for measured rounds, model settings, and the separately labeled integration spike.
+Generation 1 rejected both challengers on sandbox guardrails. Generation 2's G04 used fewer completion tokens and had a 26.6% chance of beating control, below the 95% threshold. The standard-budget round advanced G05 with a 98.15% win probability and zero sandbox breaches. G05 passed the 30-task holdout. A human approved its live promotion and the subsequent rollback through the same Flagsmith flag, and ordinary runtime requests verified both changes. G01 is serving again. See [the experiment log](docs/EXPERIMENT_LOG.md) for measured rounds, model settings, and release records.
 
 In the isolated live budget verification, G07 cleared the 95% win threshold and the sandbox checks. The 64-token cap blocked advancement at 120.0 completion tokens per task. Darwin recorded that budget alone changed the decision after reconciling all 600 trials with Flagsmith.
 

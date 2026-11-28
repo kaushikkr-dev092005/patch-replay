@@ -18,6 +18,10 @@ function FlowGenome({ id, data }: NodeProps<GenomeNode>) {
 
 const nodeTypes = { genome: FlowGenome }
 
+function servedGenomes(releases: State['releases']) {
+  return new Set(releases.filter(release => release.status === 'applied').flatMap(release => [release.before_id, release.after_id]))
+}
+
 function Diff({ text }: { text: string }) {
   return <pre className="diff" tabIndex={0} aria-label="Prompt diff">{text.split('\n').map((line, index) =>
     <span key={index} className={line.startsWith('+') ? 'add' : line.startsWith('-') ? 'remove' : 'neutral'}>{line || ' '}{'\n'}</span>)}</pre>
@@ -41,6 +45,7 @@ export function LineagePage({ data }: { data: State }) {
     const byDepth: Record<number, string[]> = {}
     const depths: Record<string, number> = {}
     const genomeStatus: Record<string, string> = {}
+    const served = servedGenomes(data.releases)
     for (const arena of [...data.arenas].reverse()) {
       for (const arm of arena.decision?.arms ?? []) genomeStatus[arm.genome_id] = arm.status
     }
@@ -57,7 +62,9 @@ export function LineagePage({ data }: { data: State }) {
       const depth = depths[genome.id]
       const row = byDepth[depth]
       const previous = genomeStatus[genome.id]
-      const status = genome.id === data.champion_id ? 'Champion' : previous === 'Champion' ? 'Former champion' : previous ?? 'Candidate'
+      let status = previous ?? 'Candidate'
+      if (genome.id === data.champion_id) status = 'Champion'
+      else if (served.has(genome.id) || previous === 'Champion') status = 'Former champion'
       return { id: genome.id, type: 'genome', position: { x: (row.indexOf(genome.id) - (row.length - 1) / 2) * 231, y: depth * 139 },
         data: { label: genome.name, status, selected: selected === genome.id, parent: !!genome.parent_id,
           children: data.genomes.some(child => child.parent_id === genome.id) }, ariaLabel: `${genome.id} ${genome.name}, ${status}` }
@@ -178,8 +185,7 @@ function PendingRelease({ id, refresh }: { id: string; refresh: () => Promise<vo
 export function ReleasesPage({ data, refresh }: { data: State; refresh: () => Promise<void> }) {
   const [target, setTarget] = useState('')
   const pending = data.releases.find(release => release.status === 'pending')
-  const prior = [...new Set(data.releases.filter(release => release.status === 'applied').flatMap(release => [release.before_id, release.after_id]))]
-    .filter(id => id !== data.champion_id)
+  const prior = [...servedGenomes(data.releases)].filter(id => id !== data.champion_id)
   const active = data.arenas.some(arena => arena.active_slot === 1)
   const rollbackTarget = prior.includes(target) ? target : prior[0]
 

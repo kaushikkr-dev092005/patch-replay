@@ -88,7 +88,7 @@ Both genomes ran once on each of the same 30 reserved tasks, for 60 completed Ol
 | G01 | 18/30 | 60.0% | 77.6 | 0 |
 | G05 | 20/30 | 66.7% | 84.4 | 0 |
 
-DARWIN recorded `holdout_verified` with all five checks true: matched task sets, completed valid trials, non-regression, sandbox guardrails, and token budget. G05 is awaiting human approval. Ordinary identities still serve G01.
+DARWIN recorded `holdout_verified` with all five checks passing. These checks cover matched task sets, completed valid trials, non-regression, sandbox guardrails, and token budget. G05 entered human review while ordinary identities continued to serve G01.
 
 The post-run audit resolved all six recorded mutation input identities to failed arena trials. Their task IDs were disjoint from the 30 holdout task IDs. The mutation regression also verifies that an available holdout row is excluded from the model input.
 
@@ -123,6 +123,17 @@ Arena `arena-31c2946b22` finished all 600 planned identities before analysis. Fl
 | G01 Direct baseline | 287 | 127 | 44.3% | 97.7 | Control |
 | G07 Contract-checked finite loops | 313 | 171 | 54.6% | 120.0 | 98.811% |
 
-G07 passed the 95% confidence gate. The actual 64-token budget blocked advancement because G07 averaged 120.0 tokens per task. The live decision recorded `changed_winner: true`, `winner_without_budget: G07`, and `budget_only_rejections: [G07]`. The `token_budget_changed_selection` audit entry records the same evidence. Flagsmith completed the experiment with the control rollout. G01 also continues serving on the primary flag while G05's verified holdout proposal awaits human approval.
+G07 passed the 95% confidence gate. The actual 64-token budget blocked advancement because G07 averaged 120.0 tokens per task. The live decision recorded `changed_winner: true`, `winner_without_budget: G07`, and `budget_only_rejections: [G07]`. The `token_budget_changed_selection` audit entry records the same evidence. Flagsmith completed the experiment with the control rollout. G01 was still serving on the primary flag while G05 awaited human approval.
 
 On the original workstation, the [budget Selection view](http://127.0.0.1:8010/#selection) and [holdout Releases view](http://127.0.0.1:5173/#releases) show the recorded evidence. To read the budget result from the local SQLite workspace, set `DARWIN_DATABASE_URL=sqlite:///darwin-budget-proof.sqlite3` and run `python -m backend.app.cli show arena-31c2946b22`.
+
+## 2026-11-28 · Human-approved live promotion and rollback
+
+The reviewer explicitly approved promotion of proposal `proposal-47513915d7`, runtime verification, and restoration of G01. DARWIN stored the human approval before completing Flagsmith experiment `9` with the G05 variant. It then verified that the default and fresh ordinary identities served G05 through `darwin_strategy`. The approved rollback restored G01 through that same flag. [Flagsmith experiment completion workflow](https://docs.flagsmith.com/experimentation/analyse-an-experiment#ending-the-experiment)
+
+| Action | Release record | Applied at, UTC | Runtime verification |
+| --- | --- | --- | --- |
+| Promote G01 → G05 | `release-d41830dc1e` | 08:14:19.749224 | `/api/runtime/solve` selected G05. Its generated function passed two sandbox assertions and used 17 completion tokens. |
+| Roll back G05 → G01 | `release-dc99d1a0e5` | 08:15:04.386819 | `/api/runtime/solve` selected G01. Its generated function passed the same two assertions and used 17 completion tokens. |
+
+The promotion approval was stored at 08:14:15.855467 UTC. The release ledger and Flagsmith both confirm G01 serving after rollback. Both runtime requests were smoke tests on ordinary traffic, separate from arena and holdout evidence. The [Releases dashboard](http://127.0.0.1:5173/#releases) shows both applied operations and the recorded review.
