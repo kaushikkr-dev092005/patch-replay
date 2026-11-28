@@ -105,3 +105,11 @@ Flagsmith experiment `10` and arena `arena-590d2281e3` finished the full plan. T
 ### Infrastructure replacement plan · November 28
 
 Repeat the same G01/G06 comparison with 600 fresh identities on the same isolated flag. Keep the plan's task seed `2026112705`, 200 planned trials per difficulty, 95% win threshold, 64-token budget, sandbox limits and pinned inference settings. Both model tags and the local services will be checked before start. The standard release flag and pending holdout proposal stay in their separate workspace. No outcome from experiment `10` will enter the replacement decision.
+
+The replacement completed as Flagsmith experiment `43`, arena `arena-71a5faf4a4`. G01 passed 156/323 tasks at 86.3 mean completion tokens. G06 passed 168/277 at 99.4 mean tokens with 99.657% Flagsmith win probability. All 600 exposures and the conversion counts reconciled, with complete token usage. One G06 draft ignored the finite-loop instruction and timed out while executing an unchanging loop. The sandbox rejection applied independently of budget and was kept in the audit.
+
+### Contract-enforced budget verification plan · November 28
+
+G07 uses G06's prompt and model with a versioned generation contract. A draft containing valid Python with a `while` loop receives one repair request before execution. A second noncompliant answer counts as a failed trial with both drafts' completion tokens. Syntax errors and sandbox-prohibited operations follow the existing path. The sandbox, hidden tests, 95% win threshold and 64-token policy are unchanged. This is a new strategy and the earlier results remain recorded as measured.
+
+The final budget verification is preregistered for 600 fresh identities, 200 per difficulty, seed `2026112705`, and the same isolated `darwin_budget_strategy` flag. G01 remains control. G07's provider, model, seed, temperature and per-request completion limit are inherited from G06. The candidate used the arena failure and no holdout inputs.

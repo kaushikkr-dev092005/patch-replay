@@ -11,7 +11,8 @@ from sqlalchemy import select as query
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.benchmark import load, planned_tasks
-from backend.executor import execute, extract_code
+from backend.app.generation import FINITE_FOR, generate_answer
+from backend.executor import Execution, execute, extract_code
 from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
 from backend.models import Arena, Genome, Release, Trial, Workspace, audit, utcnow, write_lock
 from backend.policy import SelectionPolicy, sample_ratio_p_value, select, summarize
@@ -80,15 +81,20 @@ def create_arena(db, challengers, size, seed_value, policy, *, compare_models=Fa
                 raise ArenaError("A previous release is pending verification.")
             workspace = session.get(Workspace, 1)
             champion = session.get(Genome, workspace.champion_id)
+            baseline_settings = ModelSettings.model_validate(champion.settings).model_dump()
             models = {champion.id: champion.settings["model"]}
+            contracts = {champion.id: champion.settings.get("code_contract")}
             for genome_id in challengers:
                 candidate = session.get(Genome, genome_id)
                 if not candidate or candidate.id == champion.id:
                     raise ArenaError("Each challenger must be a registered genome other than the champion.")
-                permitted = {**champion.settings, "model": candidate.settings["model"]} if compare_models else champion.settings
-                if candidate.settings != permitted:
+                permitted = {**baseline_settings, "model": candidate.settings["model"]} if compare_models else baseline_settings
+                if ModelSettings.model_validate(candidate.settings).model_dump() != permitted:
                     raise ArenaError("Challengers must share the champion's fixed inference settings. Use --compare-models to compare model versions.")
                 models[candidate.id] = candidate.settings["model"]
+                contracts[candidate.id] = candidate.settings.get("code_contract")
+            if any(contract not in (None, FINITE_FOR) for contract in contracts.values()):
+                raise ArenaError("The arena references an unknown generation contract.")
             arena = Arena(id=arena_id, status="planned", active_slot=1, champion_id=champion.id,
                           challengers=challengers, size=size, seed=seed_value, policy=asdict(policy))
             session.add(arena)
@@ -97,7 +103,7 @@ def create_arena(db, challengers, size, seed_value, policy, *, compare_models=Fa
                                   split="arena", task_id=task.id, difficulty=task.difficulty)
                             for index, task in enumerate(tasks, 1))
             audit(session, "arena_planned", arena_id=arena_id, size=size, seed=seed_value,
-                  champion=champion.id, challengers=challengers, policy=arena.policy, models=models)
+                  champion=champion.id, challengers=challengers, policy=arena.policy, models=models, contracts=contracts)
     except IntegrityError as error:
         raise ArenaError("Another arena or release already owns the active slot.") from error
     return arena_id
@@ -106,11 +112,12 @@ def create_arena(db, challengers, size, seed_value, policy, *, compare_models=Fa
 def score(provider, genome, task):
     started = time.monotonic()
     try:
-        generated = provider.generate(genome.prompt, task.prompt, ModelSettings.model_validate(genome.settings))
+        generated, contract_failure = generate_answer(provider, genome, task.prompt)
     except InferenceError as error:
         return {"passed": False, "category": "inference", "detail": str(error),
                 "latency_ms": round((time.monotonic() - started) * 1000)}
-    result = execute(extract_code(generated.output), task.tests)
+    result = (Execution(False, "generation_contract", contract_failure) if contract_failure
+              else execute(extract_code(generated.output), task.tests))
     return {"passed": result.passed, "tokens": generated.tokens, "guardrail": result.guardrail,
             "latency_ms": round((time.monotonic() - started) * 1000), "category": result.category,
             "detail": result.detail, "output": generated.output[:30_000]}

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from backend.app.arena import ArenaError, analyze, create_arena, get_arena, run_arena, seed
+from backend.app.generation import generate_answer
 from backend.app.governance import Unauthorized, apply_release, approve, authorize, holdout, prompt_diff, reject, rollback
 from backend.flagsmith_adapter import FlagsmithAdapter, FlagsmithError
 from backend.models import Approval, Arena, Audit, Genome, Proposal, Release, Trial, Workspace, audit, database
@@ -246,7 +247,9 @@ def solve(body: RuntimeInput, request: Request):
     settings = ModelSettings.model_validate(genome.settings)
     provider = ChatProvider(settings.provider)
     try:
-        generated = provider.generate(genome.prompt, body.task, settings)
+        generated, contract_failure = generate_answer(provider, genome, body.task)
+        if contract_failure:
+            raise ArenaError(contract_failure)
         return {"genome_id": genome.id, **asdict(generated)}
     finally:
         provider.close()
