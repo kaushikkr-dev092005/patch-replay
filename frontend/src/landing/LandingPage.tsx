@@ -31,11 +31,11 @@ function GithubLink({ pill = false }: { pill?: boolean }) {
 }
 
 function StartLink() {
-  return <a className="landing-button landing-primary landing-start" href="#arena">Get started <span><ArrowUpRight aria-hidden="true" /></span></a>
+  return <a className="landing-button landing-primary landing-start" href="#patchreplay">Open PatchReplay <span><ArrowUpRight aria-hidden="true" /></span></a>
 }
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
-  return <><a href="#home" onClick={onNavigate}>Home</a><a href="#how-it-works" onClick={onNavigate}>How it works</a><a href="#lineage" onClick={onNavigate}>Lineage</a></>
+  return <><a href="#home" onClick={onNavigate}>Home</a><a href="#patchreplay" onClick={onNavigate}>PatchReplay</a><a href="#how-it-works" onClick={onNavigate}>How it works</a></>
 }
 
 function ExtraLinks({ onNavigate }: { onNavigate: () => void }) {
@@ -91,11 +91,11 @@ function Hero({ onDemo }: { onDemo: () => void }) {
     <SkyBackground />
     <Navbar />
     <div className="landing-hero-copy" id="landing-content" tabIndex={-1}>
-      <h1 id="landing-hero-title" aria-label="Evolve your AI agents with evidence">
-        <HeadlineLine words={['Evolve', 'your', 'AI', 'agents']} />
-        <HeadlineLine light words={['with', 'evidence']} />
+      <h1 id="landing-hero-title" aria-label="Replay real bugs before you roll out">
+        <HeadlineLine words={['Replay', 'real', 'bugs']} />
+        <HeadlineLine light words={['before', 'you', 'roll', 'out']} />
       </h1>
-      <p>Darwin A/B tests agent strategies on real tasks through Flagsmith and only promotes what is proven, with your approval.</p>
+      <p>Compare what two coding agents fix and what they break. Replay the patches, check unseen bugs, and make the rollout decision with Flagsmith.</p>
       <div className="landing-actions">
         <button type="button" className="landing-button landing-secondary" onClick={onDemo}><CirclePlay aria-hidden="true" /> View demo</button>
         <StartLink />
@@ -188,17 +188,17 @@ function BentoStats() {
 }
 
 const steps = [
-  { title: 'Mutate', detail: 'Trace failures back to their prompt and propose a child strategy.', icon: GitBranch },
-  { title: 'Compete', detail: 'Let Flagsmith assign real coding trials to the champion or challenger.', icon: FlaskConical },
-  { title: 'Select', detail: 'Apply the win probability threshold and the completion-token budget.', icon: Activity },
-  { title: 'Approve and release', detail: 'Review holdout evidence, approve the rollout, or restore a previous champion.', icon: ShieldCheck },
+  { title: 'Replay a merged bug', detail: 'Verify the upstream regression on the pre-fix and merged revisions.', icon: GitBranch },
+  { title: 'Compare patches', detail: 'Run both agents on the same checkout and inspect which fixes they gain or lose.', icon: FlaskConical },
+  { title: 'Check unseen bugs', detail: 'Freeze the candidates and budget, then evaluate a separate set of bugs.', icon: Activity },
+  { title: 'Decide whether to ship', detail: 'Review the Flagsmith result and test evidence before approving a rollout.', icon: ShieldCheck },
 ]
 
 function HowItWorks() {
   return <section className="landing-width landing-workflow" id="how-it-works" aria-labelledby="landing-flow-title">
     <Reveal>
       <span className="landing-kicker landing-dot">How it works</span>
-      <h2 id="landing-flow-title">From a failed trial to a verified release.</h2>
+      <h2 id="landing-flow-title">From a repository bug to a rollout decision.</h2>
       <div className="landing-steps">{steps.map(({ title, detail, icon: Icon }) => <article className="landing-step" key={title}>
         <span><Icon aria-hidden="true" /></span><h3>{title}</h3><p>{detail}</p>
       </article>)}</div>
@@ -209,7 +209,7 @@ function HowItWorks() {
 function CtaPanel() {
   return <section className="landing-cta landing-sky-panel" aria-labelledby="landing-cta-title">
     <SkyBackground />
-    <Reveal className="landing-cta-copy"><h2 id="landing-cta-title">See what earned the release.</h2>
+    <Reveal className="landing-cta-copy"><h2 id="landing-cta-title">See what your upgrade would fix.</h2>
       <div className="landing-actions"><StartLink /><GithubLink /></div>
     </Reveal>
   </section>

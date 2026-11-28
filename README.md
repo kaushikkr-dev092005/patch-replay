@@ -2,6 +2,14 @@
 
 **Experimentation and release engineering for evolving AI agents.**
 
+**PatchReplay** asks what changes if a maintainer upgrades a coding agent today. Darwin replays merged repository bugs against the same pre-fix source, shows the exact fixes gained and lost, and links the release decision to a real Flagsmith experiment. Open [PatchReplay](http://127.0.0.1:5173/#patchreplay) after setup. [PatchReplay walkthrough and reproduction](docs/PATCH_REPLAY.md)
+
+## Run PatchReplay
+
+Build its protected test image with `docker build -t darwin-patchreplay:click backend/patchreplay/runner`. Start the API and frontend with the steps below. In PatchReplay, choose **Start a frozen comparison** to run the paired bug report, sealed checks, and randomized Flagsmith experiment. Set `DARWIN_PATCH_MODEL` to an installed Ollama model to override the default Darwin model for both arms. Replay exported archives with `python -m backend.patchreplay.cli rerun-bundle <file.zip>`.
+
+## Strategy Lab
+
 Prompts change the behavior of deployed agents. DARWIN lets teams measure those changes on a fixed coding benchmark, enforce a budget and verify the winner before a human authorizes rollout. Each strategy becomes a genome with a parent and a versioned prompt. Releases can be reversed through the same flag without redeploying.
 
 ```mermaid

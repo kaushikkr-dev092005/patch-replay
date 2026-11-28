@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { LandingPage } from './landing/LandingPage'
 
 const Console = lazy(() => import('./Console'))
+const PatchReplay = lazy(() => import('./PatchReplay'))
 const consoleRoutes = new Set(['#arena', '#selection', '#lineage', '#simulator', '#releases'])
 
 function subscribe(onChange: () => void) {
@@ -11,17 +12,17 @@ function subscribe(onChange: () => void) {
 }
 
 function Root() {
-  const isConsole = useSyncExternalStore(subscribe, () => consoleRoutes.has(location.hash))
+  const view = useSyncExternalStore(subscribe, () => location.hash === '#patchreplay' ? 'patchreplay' : consoleRoutes.has(location.hash) ? 'console' : 'landing')
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.view = isConsole ? 'console' : 'landing'
-    document.title = isConsole ? 'Darwin · Experimentation Console' : 'Darwin · Evolve your AI agents with evidence'
-    if (isConsole || !location.hash || location.hash === '#home') window.scrollTo(0, 0)
+    document.documentElement.dataset.view = view
+    document.title = view === 'patchreplay' ? 'Darwin · PatchReplay' : view === 'console' ? 'Darwin · Strategy Lab' : 'Darwin · Replay real bugs before rollout'
+    if (view !== 'landing' || !location.hash || location.hash === '#home') window.scrollTo(0, 0)
     else document.getElementById(location.hash.slice(1))?.scrollIntoView()
-  }, [isConsole])
+  }, [view])
 
-  return isConsole
-    ? <Suspense fallback={<div className="console-loading" role="status">Opening the experiment console…</div>}><Console /></Suspense>
+  return view !== 'landing'
+    ? <Suspense fallback={<div className="console-loading" role="status">Opening Darwin…</div>}>{view === 'patchreplay' ? <PatchReplay /> : <Console />}</Suspense>
     : <LandingPage />
 }
 
